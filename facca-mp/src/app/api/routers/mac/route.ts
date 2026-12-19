@@ -1,6 +1,6 @@
-// mac.txt para os roteadores OpenWrt. Cada roteador manda o próprio token
-// (no corpo "token=..." de um POST, ou no cabeçalho Authorization: Bearer ou
-// Basic, com o token como senha).
+// mac.txt para os roteadores OpenWrt. Cada roteador manda o próprio token no
+// endereço (?token=...), no corpo "token=..." de um POST, ou no cabeçalho
+// Authorization (Bearer, ou Basic com o token como senha).
 // Como a Starlink não aceita conexão de fora, é o roteador que busca.
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/prisma";
@@ -9,6 +9,11 @@ import { approvedMacTxt, sha256 } from "@/lib/macTxt";
 export const dynamic = "force-dynamic";
 
 const readToken = async (req: NextRequest) => {
+  // No endereço (?token=...): o único jeito que o wget antigo do OpenWrt
+  // (uclient-fetch) consegue mandar. Ele não tem --header, manda o corpo do
+  // POST em pedaços (chunked), que não chegava aqui, e o Basic também falhou.
+  const fromQuery = req.nextUrl.searchParams.get("token");
+  if (fromQuery?.trim()) return fromQuery.trim();
   const auth = req.headers.get("authorization") ?? "";
   if (auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
   // Basic: o wget do OpenWrt manda com --user=roteador --password=TOKEN depois

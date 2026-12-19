@@ -55,6 +55,7 @@ describe("roteadores buscando o mac.txt", () => {
     expect(
       (await GET(new NextRequest(URL, { headers: { authorization: `Basic ${basic}` } }))).status,
     ).toBe(200);
+    expect((await GET(new NextRequest(`${URL}?token=${created.token}`))).status).toBe(200);
     // Sobras em volta do token (aspas, \r) não atrapalham
     expect((await post(`'${created.token}'\r`)).status).toBe(200);
     expect((await GET(new NextRequest(URL))).status).toBe(401);

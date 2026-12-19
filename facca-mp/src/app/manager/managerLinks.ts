@@ -4,6 +4,7 @@ import {
   FileUpIcon,
   HandCoinsIcon,
   PackageIcon,
+  ScrollTextIcon,
   ReceiptTextIcon,
   UsersIcon,
 } from "lucide-react";
@@ -21,6 +22,12 @@ export const managerLinks = [
     label: "Importar extrato",
     description: "Lança os pagamentos do extrato no saldo de cada um",
     icon: FileUpIcon,
+  },
+  {
+    href: "/manager/statements",
+    label: "Extrato de usuário",
+    description: "Últimos créditos e débitos de saldo de um usuário",
+    icon: ScrollTextIcon,
   },
   {
     href: "/manager/balance",

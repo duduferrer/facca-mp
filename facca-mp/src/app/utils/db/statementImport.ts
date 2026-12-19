@@ -30,8 +30,8 @@ export const getStatementUsers = async (): Promise<StatementUser[]> => {
 };
 
 export interface StatementStatus {
-  /** chaves que já foram lançadas antes */
-  imported: string[];
+  /** chaves que já foram lançadas antes -> nome da conta que recebeu */
+  imported: Record<string, string>;
   /** nome do extrato -> id do usuário usado da última vez */
   suggestions: Record<string, string>;
 }
@@ -48,7 +48,10 @@ export const getStatementStatus = async (
 
   const imported = await db.financialOperation.findMany({
     where: { observation: { in: keys.map((key) => OBS_PREFIX + key) } },
-    select: { observation: true },
+    select: {
+      observation: true,
+      user: { select: { name: true, email: true } },
+    },
   });
 
   const names = new Set(keys.map(nameFromKey));
@@ -67,7 +70,12 @@ export const getStatementStatus = async (
   }
 
   return {
-    imported: imported.map((op) => op.observation!.slice(OBS_PREFIX.length)),
+    imported: Object.fromEntries(
+      imported.map((op) => [
+        op.observation!.slice(OBS_PREFIX.length),
+        op.user.name ?? op.user.email ?? "conta sem nome",
+      ]),
+    ),
     suggestions,
   };
 };

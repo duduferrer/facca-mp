@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import NotifyAllButton from "@/components/notifyAllButton";
+import CustomPushCard from "@/components/customPushCard";
 import { managerLinks } from "./managerLinks";
 
 const ManagerHome = () => {
@@ -9,6 +10,9 @@ const ManagerHome = () => {
       <h1 className="font-bold text-lg text-center mb-4">GERÊNCIA</h1>
       <div className="mb-3">
         <NotifyAllButton kind="MP" />
+      </div>
+      <div className="mb-3">
+        <CustomPushCard />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {managerLinks.map((link) => (

@@ -99,7 +99,7 @@ export default function HomeClient({
 
   return (
     <>
-      <div className="px-4 pt-20">
+      <div className="px-4">
         <SearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
         <div>{children}</div>
         <div className="mt-6 p-3 max-w-full block">

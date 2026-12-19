@@ -2,6 +2,7 @@
 import { db } from "@/lib/prisma";
 import { getCurrentUser, getManager } from "@/lib/auth";
 import { ActionResult, cleanText, parseRange } from "./shared";
+import { notifyManagers } from "@/lib/managerAlerts";
 
 /** O membro registra o próprio afastamento. Fica esperando o gerente. */
 export const registerMyAbsence = async (
@@ -30,6 +31,11 @@ export const registerMyAbsence = async (
       observation: reason,
       createdById: user.id,
     },
+  });
+  await notifyManagers({
+    title: "Afastamento para aprovar",
+    body: `${member.name} registrou um afastamento.`,
+    path: "/facca/manager/absences",
   });
   return { ok: true };
 };

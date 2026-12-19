@@ -3,6 +3,7 @@ import { db } from "@/lib/prisma";
 import { getCurrentUser, getManager } from "@/lib/auth";
 import { isRandomMac, normalizeMac, parseMacImport } from "@/lib/mac";
 import { approvedMacTxt, newRouterToken, sha256 } from "@/lib/macTxt";
+import { notifyManagers } from "@/lib/managerAlerts";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -55,6 +56,13 @@ const toItem = (d: {
   createdAt: d.createdAt.toISOString().slice(0, 10),
 });
 
+const alertNewDevice = (name: string) =>
+  notifyManagers({
+    title: "Dispositivo para aprovar",
+    body: `${name.split(" ")[0] || "Alguém"} cadastrou um dispositivo no Wi-Fi.`,
+    path: "/mp/manager/macs",
+  });
+
 const cleanLabel = (label: string) => String(label ?? "").trim().slice(0, 60);
 
 // ---------- Pessoa ----------
@@ -91,6 +99,7 @@ export const requestMyMacDevice = async (rawMac: string, label: string): Promise
         where: { id: existing.id },
         data: { status: "PENDING", label: cleanLabel(label), reviewedAt: null, reviewedById: null },
       });
+      await alertNewDevice(existing.ownerName);
       return { ok: true };
     }
     return {
@@ -112,6 +121,7 @@ export const requestMyMacDevice = async (rawMac: string, label: string): Promise
       status: "PENDING",
     },
   });
+  await alertNewDevice(member?.name ?? dbUser?.name ?? "");
   return { ok: true };
 };
 

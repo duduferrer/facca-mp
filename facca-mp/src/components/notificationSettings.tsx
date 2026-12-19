@@ -8,6 +8,7 @@ import {
   getMyNotificationPrefs,
   NotificationPrefs,
   savePushSubscription,
+  setMyManagerPush,
   setMyNotificationPrefs,
 } from "@/app/utils/db/notifications";
 
@@ -67,6 +68,21 @@ const NotificationSettings = () => {
     }
   };
 
+  const handleManagerPush = async (on: boolean) => {
+    if (on && !(prefs.push && prefs.pushDevices > 0)) {
+      const error = await subscribeThisDevice();
+      if (error) {
+        toast({ variant: "destructive", title: "Notificações", description: error });
+        return;
+      }
+    }
+    const result = await setMyManagerPush(on);
+    if (!result.ok) {
+      toast({ variant: "destructive", title: "Erro", description: result.error });
+    }
+    load();
+  };
+
   return (
     <Card className="space-y-3 p-4">
       <h2 className="flex items-center gap-2 font-semibold">
@@ -93,6 +109,19 @@ const NotificationSettings = () => {
             checked={prefs.push && prefs.pushDevices > 0}
             onCheckedChange={handlePush}
           />
+        </label>
+      ) : (
+        <></>
+      )}
+      {prefs.isManager && prefs.pushAvailable ? (
+        <label className="flex items-center justify-between gap-2 text-sm">
+          <span>
+            Gerência: avisar quando houver algo para aprovar
+            <span className="block text-xs text-muted-foreground">
+              Afastamentos, reembolsos e dispositivos do Wi-Fi.
+            </span>
+          </span>
+          <Switch checked={prefs.managerPush} onCheckedChange={handleManagerPush} />
         </label>
       ) : (
         <></>

@@ -7,7 +7,12 @@ import { Input } from "./ui/input";
 import PaymentQrCode from "./ui/paymentQrCode";
 import { toast } from "@/hooks/use-toast";
 import { BRL } from "@/app/utils/convertAsCurrency";
-import { createPayIntent, getPayTargets, PayTargets } from "@/app/utils/db/payIntents";
+import {
+  createPayIntent,
+  getPayTargets,
+  PayTargets,
+  rememberPayTarget,
+} from "@/app/utils/db/payIntents";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 
 const selectClass =
@@ -85,7 +90,13 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
               <select
                 className={selectClass}
                 value={targetId}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  // guarda na conta na hora, sem esperar o "Gerar Pix"
+                  rememberPayTarget(kind, e.target.value).then((r) => {
+                    if (!r.ok) console.error("Não salvou a pessoa: " + r.error);
+                  });
+                }}
               >
                 <option value="">Para quem?</option>
                 {data.targets.map((t) => (

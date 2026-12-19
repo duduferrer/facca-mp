@@ -6,6 +6,7 @@ import {
   createPayIntent,
   getOpenPayIntents,
   getPayTargets,
+  rememberPayTarget,
 } from "@/app/utils/db/payIntents";
 import { importStatementPayments } from "@/app/utils/db/statementImport";
 import { importFaccaPayments } from "@/app/utils/db/facca/payments";
@@ -34,6 +35,50 @@ describe("pagar para alguém: escolha e Pix", () => {
     expect(await createPayIntent("MP", bia.id, 0, false)).toMatchObject({ ok: false });
     loginAs(null);
     expect(await getPayTargets("MP")).toBeNull();
+  });
+
+  it("guarda a pessoa na conta ao escolher, sem precisar gerar o Pix", async () => {
+    const ana = await createUser({ name: "Ana", balance: -10 });
+    const bia = await createUser({ name: "Bia", balance: -25 });
+    const caio = await createUser({ name: "Caio", balance: 5 });
+    loginAs(ana.id);
+    expect(await rememberPayTarget("MP", caio.id)).toEqual({ ok: true });
+    expect((await getPayTargets("MP"))?.lastTargetId).toBe(caio.id);
+
+    // a escolha mais recente vale mais que um Pix antigo
+    await createPayIntent("MP", bia.id, 25, false);
+    expect((await getPayTargets("MP"))?.lastTargetId).toBe(bia.id);
+    await rememberPayTarget("MP", caio.id);
+    expect((await getPayTargets("MP"))?.lastTargetId).toBe(caio.id);
+
+    // MP e FACCA são guardados separados; FACCA sem escolha fica vazio
+    expect((await getPayTargets("FACCA"))?.lastTargetId).toBeNull();
+
+    // não aceita a própria pessoa nem quem não existe; vazio apaga
+    expect(await rememberPayTarget("MP", ana.id)).toMatchObject({ ok: false });
+    expect(await rememberPayTarget("MP", "nao-existe")).toMatchObject({ ok: false });
+    expect(await rememberPayTarget("MP", "")).toEqual({ ok: true });
+    expect((await getPayTargets("MP"))?.lastTargetId).toBe(bia.id); // volta para o último Pix
+
+    loginAs(null);
+    expect(await rememberPayTarget("MP", caio.id)).toMatchObject({ ok: false });
+  });
+
+  it("FACCA: guarda o membro escolhido, nunca o próprio", async () => {
+    const manager = await createUser({ role: "MASTER" });
+    const ana = await createUser({ name: "Ana" });
+    loginAs(manager.id);
+    const year = new Date().getUTCFullYear() + 1;
+    await createFaccaMembers("ANA\nBRUNO", `${year}-01`);
+    const anaM = await db.faccaMember.findUniqueOrThrow({ where: { name: "ANA" } });
+    const bruno = await db.faccaMember.findUniqueOrThrow({ where: { name: "BRUNO" } });
+    await updateFaccaMember(anaM.id, { name: "ANA", activeFrom: `${year}-01`, activeUntil: "", userId: ana.id });
+
+    loginAs(ana.id);
+    expect(await rememberPayTarget("FACCA", anaM.id)).toMatchObject({ ok: false });
+    expect(await rememberPayTarget("FACCA", bruno.id)).toEqual({ ok: true });
+    expect((await getPayTargets("FACCA"))?.lastTargetId).toBe(bruno.id);
+    expect((await getPayTargets("MP"))?.lastTargetId).toBeNull();
   });
 
   it("liga cada entrada a um pedido só, pela pessoa e pelo total", () => {

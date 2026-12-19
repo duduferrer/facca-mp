@@ -16,6 +16,7 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { allFaccaBalances } from "./facca/balances";
 import { CUSTOM_PUSH_LIMITS } from "@/lib/customPush";
+import { signPixLink } from "@/lib/pixLink";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -258,6 +259,9 @@ export const notifyBalances = async (
       );
     }
     if (wantsPush) {
+      // "Copiar Pix" abre a página que só copia o Pix deste aviso (link assinado)
+      const token = owes ? signPixLink({ kind, userId: user.id, amount: -person.balance }) : null;
+      const copyUrl = token ? `${siteUrl()}/pix/copiar?t=${token}` : pixPage;
       for (const sub of user.pushSubscriptions) {
         pushes.push({
           target: sub,
@@ -267,7 +271,7 @@ export const notifyBalances = async (
               owes ? `Seu saldo é ${balance}. Toque para copiar o Pix.` : `Seu saldo é ${balance}.`,
             ),
             url: kind == "FACCA" ? `${siteUrl()}/facca` : `${siteUrl()}/mp`,
-            pixUrl: owes ? pixPage : undefined,
+            pixUrl: owes ? copyUrl : undefined,
           },
         });
       }

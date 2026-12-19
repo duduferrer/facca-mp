@@ -38,6 +38,23 @@ export default function HomeClient({
   // Evita o fetch desnecessário no primeiro render (produtos já vêm do SSR)
   const isMountedRef = useRef(false);
 
+  // Cada busca ganha um número; resposta de uma busca antiga é ignorada
+  const requestIdRef = useRef(0);
+
+  const runSearch = async (term: string) => {
+    const requestId = ++requestIdRef.current;
+    isLoadingRef.current = true;
+    setIsLoading(true);
+    const result = await fetchProducts(category, 1, term.trim());
+    if (requestId != requestIdRef.current) return; // chegou depois de outra
+    setProducts(result.products);
+    setPage(1);
+    setHasMore(result.hasMore);
+    isLoadingRef.current = false;
+    isSearchingRef.current = false; // libera o scroll após a busca
+    setIsLoading(false);
+  };
+
   // Busca com debounce ao mudar o searchTerm
   useEffect(() => {
     if (!isMountedRef.current) {
@@ -48,21 +65,17 @@ export default function HomeClient({
     // Sinaliza que uma busca está em andamento — bloqueia o scroll
     isSearchingRef.current = true;
     clearTimeout(searchTimeoutRef.current);
-
-    searchTimeoutRef.current = setTimeout(async () => {
-      isLoadingRef.current = true;
-      setIsLoading(true);
-      const result = await fetchProducts(category, 1, searchTerm);
-      setProducts(result.products);
-      setPage(1);
-      setHasMore(result.hasMore);
-      isLoadingRef.current = false;
-      isSearchingRef.current = false; // libera o scroll após a busca
-      setIsLoading(false);
-    }, 400);
+    searchTimeoutRef.current = setTimeout(() => runSearch(searchTerm), 300);
 
     return () => clearTimeout(searchTimeoutRef.current);
   }, [searchTerm, category]);
+
+  // Enter: busca na hora, sem esperar
+  const searchNow = () => {
+    clearTimeout(searchTimeoutRef.current);
+    isSearchingRef.current = true;
+    runSearch(searchTerm);
+  };
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -83,7 +96,12 @@ export default function HomeClient({
         isLoadingRef.current = true;
         setIsLoading(true);
         const nextPage = page + 1;
-        const result = await fetchProducts(category, nextPage, searchTerm);
+        const requestId = requestIdRef.current;
+        const result = await fetchProducts(category, nextPage, searchTerm.trim());
+        if (requestId != requestIdRef.current) {
+          isLoadingRef.current = false;
+          return; // a busca mudou enquanto carregava
+        }
         setProducts((prev) => [...prev, ...result.products]);
         setPage(nextPage);
         setHasMore(result.hasMore);
@@ -100,13 +118,22 @@ export default function HomeClient({
   return (
     <>
       <div className="px-4">
-        <SearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
+        <SearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} onSubmit={searchNow} />
         <div>{children}</div>
         <div className="mt-6 p-3 max-w-full block">
           <h3 className="text-center font-bold mb-2">{categoryName}</h3>
           <div className="flex justify-center">
             <Products products={products} />
           </div>
+
+          {!isLoading && !products.length ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Nenhum produto encontrado
+              {searchTerm.trim() ? ` para "${searchTerm.trim()}"` : ""}.
+            </p>
+          ) : (
+            <></>
+          )}
 
           {/* Sentinel para disparar o infinite scroll */}
           <div ref={sentinelRef} className="h-4 w-full" />

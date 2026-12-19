@@ -1,12 +1,14 @@
 "use server";
 import Categories from "@/components/categories";
 import productsFiltered from "@/app/utils/db/filterProducts";
+import { getCurrentUser } from "@/lib/auth";
 import HomeClient from "./homeClient";
 import UpdateToast from "@/components/updateToast";
 import PauseNotice from "@/components/pauseNotice";
 
 export default async function Home() {
-  const { products, hasMore } = await productsFiltered("all", 1, 30);
+  const user = await getCurrentUser();
+  const { products, hasMore } = await productsFiltered("all", 1, 30, "", user?.id ?? null);
   return (
     <>
       <HomeClient

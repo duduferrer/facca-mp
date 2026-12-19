@@ -1,5 +1,7 @@
 import { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { devLoginAuthorize, isDevLoginEnabled } from "@/lib/devLogin";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { db } from "@/lib/prisma";
 import { Adapter } from "next-auth/adapters";
@@ -13,6 +15,20 @@ export const authOptions: NextAuthOptions = {
       clientId: process.env.GOOGLE_CLIENT_ID as string,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
     }),
+    // Login de teste sem Google: nunca aparece em produção (ver devLogin.ts)
+    ...(isDevLoginEnabled()
+      ? [
+          CredentialsProvider({
+            id: "dev-login",
+            name: "Login de teste",
+            credentials: {
+              role: { label: "Entrar como (usuario ou gerente)", type: "text" },
+              password: { label: "Senha de teste", type: "password" },
+            },
+            authorize: (credentials) => devLoginAuthorize(credentials),
+          }),
+        ]
+      : []),
   ],
   session: {
     strategy: "jwt", // Usa JWT para sessões

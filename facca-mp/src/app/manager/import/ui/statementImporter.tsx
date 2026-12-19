@@ -45,7 +45,8 @@ const StatementImporter = () => {
   const [cells, setCells] = useState<string[][]>([]);
   const [fileName, setFileName] = useState("");
   const [columns, setColumns] = useState<ColumnConfig>(DEFAULT_COLUMNS);
-  const [imported, setImported] = useState<Set<string>>(new Set());
+  // linhas já lançadas -> nome da conta que recebeu
+  const [imported, setImported] = useState<Record<string, string>>({});
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [isLoading, setLoading] = useState(false);
 
@@ -62,7 +63,7 @@ const StatementImporter = () => {
     if (rows.length == 0) return;
     getStatementStatus(rows.map((row) => row.key)).then((status) => {
       if (!status) return;
-      setImported(new Set(status.imported));
+      setImported(status.imported);
       const next: Record<string, string> = {};
       rows.forEach((row) => {
         next[row.key] =
@@ -79,7 +80,7 @@ const StatementImporter = () => {
     file.text().then((text) => {
       const parsed = parseCsv(text);
       setCells(parsed);
-      setImported(new Set());
+      setImported({});
       setSelections({});
       if (parsed.length == 0) {
         toast({
@@ -92,7 +93,7 @@ const StatementImporter = () => {
   };
 
   const canImport = (row: { key: string; value: number }) =>
-    row.value > 0 && !imported.has(row.key);
+    row.value > 0 && !(row.key in imported);
 
   const toImport = rows.filter(
     (row) => canImport(row) && selections[row.key],
@@ -119,7 +120,7 @@ const StatementImporter = () => {
       description: `${result.imported} lançados, ${result.skipped} já existiam, ${result.failed} com erro.`,
     });
     const status = await getStatementStatus(rows.map((row) => row.key));
-    if (status) setImported(new Set(status.imported));
+    if (status) setImported(status.imported);
   };
 
   const columnSelect = (
@@ -220,7 +221,7 @@ const StatementImporter = () => {
             </TableHeader>
             <TableBody>
               {rows.map((row) => {
-                const done = imported.has(row.key);
+                const done = row.key in imported;
                 const disabled = !canImport(row);
                 return (
                   <TableRow
@@ -236,7 +237,12 @@ const StatementImporter = () => {
                     </TableCell>
                     <TableCell>
                       {done ? (
-                        <span className="text-sm">Já lançado</span>
+                        <span className="text-sm">
+                          Lançado para{" "}
+                          <span className="font-semibold">
+                            {imported[row.key]}
+                          </span>
+                        </span>
                       ) : disabled ? (
                         <span className="text-sm">
                           {Number.isFinite(row.value)

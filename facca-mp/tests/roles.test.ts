@@ -48,6 +48,7 @@ describe("middleware", () => {
       "/manager/debts",
       "/manager/import",
       "/manager/merge",
+      "/manager/statements",
     ]) {
       expect(await visit(path, "USER")).toBe("/");
       expect(await visit(path, "ADMIN")).toBe("/");

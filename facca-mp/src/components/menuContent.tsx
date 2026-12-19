@@ -12,6 +12,7 @@ import {
   MoonIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
+  StoreIcon,
   WifiIcon,
 } from "lucide-react";
 import { SheetClose, SheetContent, SheetHeader } from "./ui/sheet";
@@ -135,7 +136,7 @@ const MenuContent = () => {
                   <p>
                     Saldo FACCA:{" "}
                     <span
-                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-red-600" : ""}`}
+                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-destructive" : ""}`}
                     >
                       {BRL.format(faccaBalance)}
                     </span>
@@ -178,6 +179,13 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
+            <SheetClose asChild>
+              <Link href={"/mp"}>
+                <Button className="w-full mb-2" variant={"outline"}>
+                  <StoreIcon className="mr-2" /> Marketplace
+                </Button>
+              </Link>
+            </SheetClose>
             {beta ? (
               <>
                 <SheetClose asChild>

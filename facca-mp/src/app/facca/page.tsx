@@ -13,7 +13,9 @@ export const metadata = { title: "FACCA" };
 export const dynamic = "force-dynamic";
 
 const money = (value: number | null) => (value === null ? "–" : BRL.format(value));
-const balanceClass = (value: number) => (value < 0 ? "text-red-600" : "");
+// saldo negativo em vermelho e positivo em verde, nas cores do tema (funcionam no claro e no escuro)
+const balanceClass = (value: number) =>
+  value < 0 ? "text-destructive" : value > 0 ? "text-success" : "";
 
 const FaccaPage = async ({
   searchParams,

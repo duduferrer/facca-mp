@@ -1,6 +1,7 @@
 "use server";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
+import { applyPayIntent } from "./payIntentsApply";
 
 // Toda linha de extrato lançada fica marcada com este prefixo na observação
 // da operação. É assim que o site sabe o que já foi lançado (para não
@@ -30,8 +31,8 @@ export const getStatementUsers = async (): Promise<StatementUser[]> => {
 };
 
 export interface StatementStatus {
-  /** chaves que já foram lançadas antes */
-  imported: string[];
+  /** chaves que já foram lançadas antes -> nome da conta que recebeu */
+  imported: Record<string, string>;
   /** nome do extrato -> id do usuário usado da última vez */
   suggestions: Record<string, string>;
 }
@@ -48,7 +49,10 @@ export const getStatementStatus = async (
 
   const imported = await db.financialOperation.findMany({
     where: { observation: { in: keys.map((key) => OBS_PREFIX + key) } },
-    select: { observation: true },
+    select: {
+      observation: true,
+      user: { select: { name: true, email: true } },
+    },
   });
 
   const names = new Set(keys.map(nameFromKey));
@@ -67,7 +71,12 @@ export const getStatementStatus = async (
   }
 
   return {
-    imported: imported.map((op) => op.observation!.slice(OBS_PREFIX.length)),
+    imported: Object.fromEntries(
+      imported.map((op) => [
+        op.observation!.slice(OBS_PREFIX.length),
+        op.user.name ?? op.user.email ?? "conta sem nome",
+      ]),
+    ),
     suggestions,
   };
 };
@@ -76,6 +85,8 @@ export interface StatementPayment {
   key: string;
   userId: string;
   value: number;
+  // "Pagar para alguém": parte do valor vai para outra pessoa
+  intentId?: string;
 }
 
 export interface ImportResult {
@@ -111,8 +122,8 @@ export const importStatementPayments = async (
         result.skipped++;
         continue;
       }
-      await db.$transaction([
-        db.financialOperation.create({
+      await db.$transaction(async (tx) => {
+        await tx.financialOperation.create({
           data: {
             type: "REFUND",
             value,
@@ -120,12 +131,15 @@ export const importStatementPayments = async (
             transactionBy: manager.id,
             userID: payment.userId,
           },
-        }),
-        db.user.update({
+        });
+        await tx.user.update({
           where: { id: payment.userId },
           data: { balance: { increment: value } },
-        }),
-      ]);
+        });
+        if (payment.intentId) {
+          await applyPayIntent(tx, String(payment.intentId), { userId: payment.userId }, manager.id);
+        }
+      });
       result.imported++;
     } catch (e) {
       console.error("Nao foi possivel lancar o pagamento " + e);

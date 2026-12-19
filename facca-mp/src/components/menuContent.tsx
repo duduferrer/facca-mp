@@ -2,12 +2,18 @@
 import {
   CircleDollarSignIcon,
   CircleUserRound,
+  HandCoinsIcon,
+  LandmarkIcon,
+  ListOrderedIcon,
+  ArrowLeftRightIcon,
+  ReceiptIcon,
   LogInIcon,
   LogOutIcon,
   MoonIcon,
-  SheetIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
+  StoreIcon,
+  WifiIcon,
 } from "lucide-react";
 import { SheetClose, SheetContent, SheetHeader } from "./ui/sheet";
 import { Switch } from "./ui/switch";
@@ -20,13 +26,23 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { CartContext } from "@/app/providers/cartProvider";
 import Link from "next/link";
 import PaymentQrCode from "./ui/paymentQrCode";
+import PayForSomeone from "./payForSomeone";
+import InstallAppButton from "./installAppButton";
+import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
+import { getMyFaccaBalance } from "@/app/utils/db/debtorsList";
+import { getMyBetaAccess } from "@/app/utils/db/beta";
 
 const MenuContent = () => {
   const { setProducts, products } = useContext(CartContext);
   const [paymentVisible, setPaymentVisible] = useState(false);
+  const [faccaPaymentVisible, setFaccaPaymentVisible] = useState(false);
+  // Saldo da FACCA: undefined = carregando, null = não é membro
+  const [faccaBalance, setFaccaBalance] = useState<number | null>();
   const [amount, setAmount] = useState("");
   const [userId, setUserId] = useState("");
+  // Funções novas (beta): só para gerentes e beta testers, até liberar para todos
+  const [beta, setBeta] = useState(false);
   const handleLoginClick = async () => {
     await signIn();
   };
@@ -36,6 +52,9 @@ const MenuContent = () => {
   };
   const handlePaymentClick = () => {
     setPaymentVisible(!paymentVisible);
+  };
+  const handleFaccaPaymentClick = () => {
+    setFaccaPaymentVisible(!faccaPaymentVisible);
   };
   const { status, data } = useSession();
   const { setTheme, theme } = useTheme();
@@ -52,6 +71,15 @@ const MenuContent = () => {
       setUserId(data.user.id);
     }
   }, [products, data]);
+
+  useEffect(() => {
+    if (status == "authenticated") {
+      getMyBetaAccess().then((on) => {
+        setBeta(on);
+        if (on) getMyFaccaBalance().then(setFaccaBalance);
+      });
+    }
+  }, [status]);
 
   useEffect(() => {
     theme == "dark" ? setChecked(true) : setChecked(false);
@@ -99,11 +127,23 @@ const MenuContent = () => {
                   </span>
                 </p>
               </div>
-              <div className="py-5">
+              <div className="py-5 space-y-1">
                 <p>
-                  Saldo:{" "}
+                  Saldo MP:{" "}
                   <span className="font-semibold text-lg">{balance}</span>
                 </p>
+                {beta && faccaBalance !== undefined && faccaBalance !== null ? (
+                  <p>
+                    Saldo FACCA:{" "}
+                    <span
+                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-destructive" : ""}`}
+                    >
+                      {BRL.format(faccaBalance)}
+                    </span>
+                  </p>
+                ) : (
+                  <></>
+                )}
               </div>
             </>
           )}
@@ -115,14 +155,14 @@ const MenuContent = () => {
         ) : (
           <div>
             <SheetClose asChild>
-              <Link href={"/purchases"}>
+              <Link href={"/mp/purchases"}>
                 <Button className="w-full mb-2" variant={"outline"}>
                   <ShoppingBagIcon className="mr-2" /> Compras
                 </Button>
               </Link>
             </SheetClose>
             <SheetClose asChild>
-              <Link href={"/profile"}>
+              <Link href={"/mp/profile"}>
                 <Button className="w-full mb-2" variant={"outline"}>
                   <CircleUserRound className="mr-2" /> Perfil
                 </Button>
@@ -130,7 +170,7 @@ const MenuContent = () => {
             </SheetClose>
             {canManage(data?.user.role) ? (
               <SheetClose asChild>
-                <Link href={"/manager"}>
+                <Link href={"/mp/manager"}>
                   <Button className="w-full mb-2" variant={"outline"}>
                     <ShieldCheckIcon className="mr-2" /> Gerência
                   </Button>
@@ -140,29 +180,113 @@ const MenuContent = () => {
               <></>
             )}
             <SheetClose asChild>
-              <Link
-                href={
-                  "https://docs.google.com/spreadsheets/d/1_qWFPbSwYVTczaZXwCXFwA4WePTeNJ8x9lRDaVxqWCI/edit?gid=0#gid=0"
-                }
-              >
+              <Link href={"/mp"}>
                 <Button className="w-full mb-2" variant={"outline"}>
-                  <SheetIcon className="mr-2" /> FACCA - VISUALIZAÇÃO
+                  <StoreIcon className="mr-2" /> Marketplace
                 </Button>
               </Link>
             </SheetClose>
+            {beta ? (
+              <>
+                <SheetClose asChild>
+                  <Link href={"/facca"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <LandmarkIcon className="mr-2" /> FACCA
+                    </Button>
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link href={"/facca/devedores"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <ListOrderedIcon className="mr-2" /> Quem deve
+                    </Button>
+                  </Link>
+                </SheetClose>
+              </>
+            ) : (
+              <></>
+            )}
 
             <Button
               className="w-full mb-2"
               variant={"outline"}
               onClick={handlePaymentClick}
             >
-              <CircleDollarSignIcon className="mr-2" /> Pagamento
+              <CircleDollarSignIcon className="mr-2" /> Pagar marketplace
             </Button>
             {paymentVisible ? (
-              <PaymentQrCode amount={amount} transactionId={userId} />
+              <PaymentQrCode
+                // Saldo negativo = valor a pagar
+                pix={Number(amount) < 0 ? generatePixMP(amount, userId) : null}
+                title={`Pix do marketplace: ${BRL.format(Math.abs(Number(amount)))}`}
+                emptyMessage="Não há valores pendentes no marketplace"
+              />
             ) : (
               <></>
             )}
+            {beta && paymentVisible ? (
+              <PayForSomeone kind="MP" userId={userId} />
+            ) : (
+              <></>
+            )}
+            {beta ? (
+              <>
+                <Button
+                  className="w-full mb-2"
+                  variant={"outline"}
+                  onClick={handleFaccaPaymentClick}
+                >
+                  <HandCoinsIcon className="mr-2" /> Pagar FACCA
+                </Button>
+                {faccaPaymentVisible ? (
+                  <PaymentQrCode
+                    // Membro devendo: Pix já com o valor. Senão, Pix sem valor.
+                    pix={generatePixFacca(
+                      faccaBalance && faccaBalance < 0
+                        ? String(-faccaBalance)
+                        : undefined,
+                    )}
+                    title={
+                      faccaBalance && faccaBalance < 0
+                        ? `Pix da FACCA: ${BRL.format(-faccaBalance)}`
+                        : "Pix da FACCA (digite o valor no app do banco)"
+                    }
+                    emptyMessage="Pix da FACCA não configurado"
+                  />
+                ) : (
+                  <></>
+                )}
+                {faccaPaymentVisible ? (
+                  <PayForSomeone kind="FACCA" userId={userId} />
+                ) : (
+                  <></>
+                )}
+                <SheetClose asChild>
+                  <Link href={"/facca/transferir"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <ArrowLeftRightIcon className="mr-2" /> Transferir saldo
+                    </Button>
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link href={"/mp/dispositivos"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <WifiIcon className="mr-2" /> Meus dispositivos (Wi-Fi)
+                    </Button>
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link href={"/facca/reembolso"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <ReceiptIcon className="mr-2" /> Reembolso
+                    </Button>
+                  </Link>
+                </SheetClose>
+              </>
+            ) : (
+              <></>
+            )}
+            <InstallAppButton />
             <Button
               className="w-full mb-2"
               variant={"outline"}

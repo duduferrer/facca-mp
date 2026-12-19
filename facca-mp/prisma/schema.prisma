@@ -13,81 +13,81 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role{
+enum Role {
   ADMIN
   USER
   MASTER
 }
-enum FaccaOpType{
+
+enum FaccaOpType {
   INCOME
   OUTCOME
 }
-enum UserOpType{
+
+enum UserOpType {
   PAYMENT
   REFUND
 }
 
 model Category {
-  id       String    @id @unique @default(uuid())
-  name     String
-  slug     String
-  product  Product[]
+  id      String    @id @unique @default(uuid())
+  name    String
+  slug    String
+  product Product[]
 }
 
-model FACCAOperation{
-  id       String    @id @unique @default(uuid())
-  timeStamp    DateTime       @updatedAt
-  type  FaccaOpType
-  value Decimal @db.Decimal(6,2)
-  observation String?
-  isMP Boolean
+model FACCAOperation {
+  id            String      @id @unique @default(uuid())
+  timeStamp     DateTime    @updatedAt
+  type          FaccaOpType
+  value         Decimal     @db.Decimal(6, 2)
+  observation   String?
+  isMP          Boolean
   transactionBy String
 }
 
-model Absence{
-  id       String    @id @unique @default(uuid())
-  timeStamp    DateTime       @updatedAt
-  beginDate DateTime
-  endDate DateTime
+model Absence {
+  id          String   @id @unique @default(uuid())
+  timeStamp   DateTime @updatedAt
+  beginDate   DateTime
+  endDate     DateTime
   observation String?
-  userID  String
-  user  User @relation(fields: [userID], references: [id])
+  userID      String
+  user        User     @relation(fields: [userID], references: [id])
 }
 
-model ProductLosses{
-  id String @id @unique @default(uuid())
+model ProductLosses {
+  id        String   @id @unique @default(uuid())
   timeStamp DateTime @updatedAt
-  quantity Int @db.SmallInt
+  quantity  Int      @db.SmallInt
   productID String
-  product Product @relation(fields: [productID], references: [id])
-
+  product   Product  @relation(fields: [productID], references: [id])
 }
 
 model FinancialOperation {
-  id  String         @id @unique @default(uuid())
-  timeStamp    DateTime       @updatedAt
-  value Decimal @db.Decimal(6,2)
-  type  UserOpType
-  observation String?
-  userID String
-  user  User @relation(fields: [userID], references: [id])
+  id            String     @id @unique @default(uuid())
+  timeStamp     DateTime   @updatedAt
+  value         Decimal    @db.Decimal(6, 2)
+  type          UserOpType
+  observation   String?
+  userID        String
+  user          User       @relation(fields: [userID], references: [id])
   transactionBy String
-  
 }
 
 model Product {
-  id           String         @id @unique @default(uuid())
-  categoryID   String
-  category     Category       @relation(fields: [categoryID], references: [id])
-  slug         String
-  sellPrice    Decimal        @db.Decimal(6, 2)
-  buyPrice     Decimal @db.Decimal(6,2)
-  imageURL     String?
-  barcode      String?
-  name         String
-  stock Int @db.SmallInt @default(0)
-  isVisible Boolean @default(true)
-  productOrder ProductOrder[]
+  id            String          @id @unique @default(uuid())
+  categoryID    String
+  category      Category        @relation(fields: [categoryID], references: [id])
+  slug          String
+  sellPrice     Decimal         @db.Decimal(6, 2)
+  buyPrice      Decimal         @db.Decimal(6, 2)
+  imageURL      String?
+  barcode       String?
+  name          String
+  stock         Int             @default(0) @db.SmallInt
+  isVisible     Boolean         @default(true)
+  productOrder  ProductOrder[]
   productLosses ProductLosses[]
 }
 
@@ -97,9 +97,9 @@ model Order {
   userID       String
   user         User           @relation(fields: [userID], references: [id])
   discount     Float
-  productsSum  Decimal @db.Decimal(6, 2)
-  finalPrice   Decimal @db.Decimal(6, 2)
-  profit       Decimal @db.Decimal(6, 2)
+  productsSum  Decimal        @db.Decimal(6, 2)
+  finalPrice   Decimal        @db.Decimal(6, 2)
+  profit       Decimal        @db.Decimal(6, 2)
   productOrder ProductOrder[]
 }
 
@@ -110,7 +110,7 @@ model ProductOrder {
   productID String
   product   Product @relation(fields: [productID], references: [id])
   price     Decimal @db.Decimal(6, 2)
-  buyPrice  Decimal @db.Decimal(6,2)
+  buyPrice  Decimal @db.Decimal(6, 2)
   quantity  Float
 }
 
@@ -145,20 +145,40 @@ model Session {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime? @map("email_verified")
-  image         String?
-  accounts      Account[]
-  sessions      Session[]
-  order         Order[]
-  operations  FinancialOperation[]
-  absence Absence[]
-  role Role @default(USER)
-  member  Boolean @default(true)
-  balance Decimal @db.Decimal(6,2) @default(0)
-
+  id                 String               @id @default(cuid())
+  name               String?
+  email              String?              @unique
+  emailVerified      DateTime?            @map("email_verified")
+  image              String?
+  accounts           Account[]
+  sessions           Session[]
+  order              Order[]
+  operations         FinancialOperation[]
+  absence            Absence[]
+  role               Role                 @default(USER)
+  member             Boolean              @default(true)
+  balance            Decimal              @default(0) @db.Decimal(6, 2)
+  // Avisos de saldo (FACCA e MP). Ligados por padrão.
+  // Vê as funções em teste (beta) antes de todos
+  betaTester         Boolean              @default(false)
+  // Push ligado na conta (algum aparelho ativado)
+  notifyPush         Boolean              @default(true)
+  // Avisos de saldo, por tipo (ligados por padrão)
+  emailFacca         Boolean              @default(true)
+  emailMp            Boolean              @default(true)
+  pushFacca          Boolean              @default(true)
+  pushMp             Boolean              @default(true)
+  // Push com mensagem escrita pelo gerente (ligado por padrão)
+  pushMessages       Boolean              @default(true)
+  // Gerente: push quando houver algo esperando aprovação (desligados por padrão)
+  pushApproveAbsence Boolean              @default(false)
+  pushApproveRefund  Boolean              @default(false)
+  pushApproveMac     Boolean              @default(false)
+  faccaMember        FaccaMember?
+  refundRequests     RefundRequest[]
+  payIntents         PayIntent[]
+  pushSubscriptions  PushSubscription[]
+  macDevices         MacDevice[]
 
   @@map("users")
 }
@@ -170,4 +190,235 @@ model VerificationToken {
 
   @@unique([identifier, token])
   @@map("verificationtokens")
+}
+
+// ---------- FACCA ----------
+
+enum FaccaAbsenceStatus {
+  PENDING
+  APPROVED
+}
+
+// Membro da FACCA. Pode ou não ter conta no site (userId).
+model FaccaMember {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  // Primeiro e último mês em que paga mensalidade (dia 1 do mês).
+  // Sem activeUntil = continua ativo.
+  activeFrom  DateTime         @db.Date
+  activeUntil DateTime?        @db.Date
+  userId      String?          @unique
+  user        User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+  absences    FaccaAbsence[]
+  opening     FaccaOpening?
+  payments    FaccaPayment[]
+  payerNames  FaccaPayerName[]
+  pauses      FaccaPause[]
+  extras      FaccaExtra[]
+  macDevices  MacDevice[]
+}
+
+// Afastamento (férias, licença etc.). Desconta da mensalidade os dias
+// afastados, só depois que o gerente aprova.
+model FaccaAbsence {
+  id           String             @id @default(cuid())
+  memberId     String
+  member       FaccaMember        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  beginDate    DateTime           @db.Date
+  endDate      DateTime           @db.Date
+  observation  String?
+  status       FaccaAbsenceStatus @default(PENDING)
+  createdById  String
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([memberId])
+}
+
+// Valor da mensalidade de cada mês. Sem registro, vale o padrão (R$ 50).
+model FaccaMonthlyFee {
+  year  Int
+  month Int
+  value Decimal @db.Decimal(8, 2)
+
+  @@id([year, month])
+}
+
+// Saldo inicial do membro: o saldo final da planilha do ano anterior.
+// As mensalidades contam a partir de "year".
+model FaccaOpening {
+  memberId    String      @id
+  member      FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  year        Int
+  value       Decimal     @db.Decimal(8, 2)
+  createdById String
+  createdAt   DateTime    @default(now())
+}
+
+// Pagamento de mensalidade (Pix no extrato do Nubank ou lançado à mão).
+model FaccaPayment {
+  id          String      @id @default(cuid())
+  memberId    String
+  member      FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  date        DateTime    @db.Date
+  value       Decimal     @db.Decimal(8, 2)
+  payerName   String?
+  description String?
+  // Identificador da transação no extrato; evita lançar duas vezes
+  externalId  String?     @unique
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  @@index([memberId])
+}
+
+// Nome de quem paga no extrato → membro. Lembrado para as próximas
+// importações.
+model FaccaPayerName {
+  key      String      @id // nome normalizado
+  memberId String
+  member   FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+// Afastamento longo: o membro fica fora da FACCA (sem mensalidade) de
+// beginDate até endDate. Sem endDate = ainda afastado; o próprio membro
+// informa o retorno.
+model FaccaPause {
+  id          String      @id @default(cuid())
+  memberId    String
+  member      FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  beginDate   DateTime    @db.Date
+  endDate     DateTime?   @db.Date
+  observation String?
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  @@index([memberId])
+}
+
+enum FaccaExtraType {
+  CREDIT
+  DEBIT
+}
+
+// Crédito ou débito extra no saldo do membro (como a aba EXTRAS da
+// planilha).
+model FaccaExtra {
+  id          String         @id @default(cuid())
+  memberId    String
+  member      FaccaMember    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  type        FaccaExtraType
+  value       Decimal        @db.Decimal(8, 2)
+  description String?
+  date        DateTime       @db.Date
+  createdById String
+  createdAt   DateTime       @default(now())
+
+  @@index([memberId])
+}
+
+enum BalanceTarget {
+  MP
+  FACCA
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Pedido de reembolso: a pessoa pagou algo do bolso e pede o valor de
+// volta no saldo do MP ou da FACCA. O gerente só aprova.
+model RefundRequest {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value        Decimal       @db.Decimal(8, 2)
+  description  String
+  target       BalanceTarget
+  status       RefundStatus  @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([status])
+}
+
+// "Pagar para alguém": a pessoa gera um Pix que paga (também) a dívida de
+// outra. Quando o pagamento entra pela importação do extrato, o gerente
+// confirma e o valor da outra pessoa é passado para ela.
+model PayIntent {
+  id             String        @id @default(cuid())
+  payerUserId    String
+  payer          User          @relation(fields: [payerUserId], references: [id], onDelete: Cascade)
+  kind           BalanceTarget
+  targetUserId   String? // MP: usuário que recebe
+  targetMemberId String? // FACCA: membro que recebe
+  value          Decimal       @db.Decimal(8, 2) // parte da outra pessoa
+  ownValue       Decimal       @default(0) @db.Decimal(8, 2) // parte de quem paga
+  usedAt         DateTime?
+  createdAt      DateTime      @default(now())
+
+  @@index([payerUserId, kind])
+}
+
+// Navegador/celular onde a pessoa ativou os avisos (Web Push).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+enum MacStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Dispositivos liberados no Wi-Fi (whitelist de MAC dos roteadores).
+// A pessoa pode não ter conta no site (veio da planilha): ownerName guarda o nome.
+model MacDevice {
+  id           String       @id @default(cuid())
+  userId       String?
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  memberId     String? // membro da FACCA (agrupa os dispositivos)
+  member       FaccaMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  ownerName    String
+  label        String       @default("")
+  mac          String       @unique // aa:bb:cc:dd:ee:ff, minúsculo
+  status       MacStatus    @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([userId])
+  @@index([memberId])
+  @@index([status])
+}
+
+// Roteador que busca o mac.txt no site (cada um com o seu token).
+model MacRouter {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  tokenHash   String    @unique // sha256 do token; o token em si não fica salvo
+  tokenHint   String // últimos 4 caracteres, para reconhecer
+  lastFetchAt DateTime?
+  lastHash    String? // sha256 do mac.txt entregue na última busca
+  createdAt   DateTime  @default(now())
+}
+
+// Configurações gerais do site (ex.: "betaOpen" = versão beta liberada para todos).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

@@ -8,7 +8,7 @@ import {
   guessUser,
   parseCsv,
   parseValue,
-} from "@/app/manager/import/ui/parseStatement";
+} from "@/app/mp/manager/import/ui/parseStatement";
 import {
   getStatementStatus,
   importStatementPayments,
@@ -125,7 +125,9 @@ describe("lançar extrato", () => {
       "18/12/2026 | JOAO / DA SILVA | 50.00",
       "20/12/2026 | JOAO / DA SILVA | 30.00",
     ]);
-    expect(status?.imported).toEqual(["18/12/2026 | JOAO / DA SILVA | 50.00"]);
+    expect(status?.imported).toEqual({
+      "18/12/2026 | JOAO / DA SILVA | 50.00": "Joãozinho",
+    });
     expect(status?.suggestions["JOAO / DA SILVA"]).toBe(joao.id);
   });
 });

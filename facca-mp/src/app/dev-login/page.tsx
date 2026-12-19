@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const DevLoginPage = () => {
   if (!isDevLoginEnabled()) notFound();
   return (
-    <div className="mt-24 mx-4 sm:mx-auto sm:max-w-sm">
+    <div className="mt-4 mx-4 sm:mx-auto sm:max-w-sm">
       <h1 className="font-bold text-lg text-center mb-1">LOGIN DE TESTE</h1>
       <p className="text-sm text-center text-muted-foreground mb-4">
         Só existe fora da produção.

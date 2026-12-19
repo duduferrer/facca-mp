@@ -61,3 +61,29 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+
+## Área FACCA (/facca)
+
+- Qualquer pessoa logada vê as mensalidades do ano de todos os membros.
+  Quem tem a conta ligada a um membro vê as próprias mensalidades e
+  registra afastamentos.
+- Mensalidade do mês = (valor do mês / 30) × (30 − dias afastado), só nos
+  meses em que a pessoa é membro e depois que o mês começou. Afastamento
+  que cobre o mês inteiro conta 30 dias. Regras em `src/lib/faccaFees.ts`.
+- Afastamento registrado pelo próprio membro só desconta depois que um
+  gerente aprova; a tela do membro não mostra essa situação.
+- Gerência em `/facca/manager`: membros (período e conta do site),
+  afastamentos e valor da mensalidade de cada mês (padrão R$ 50).
+- Saldo inicial: no fim do ano, o gerente envia a planilha em .xlsx em
+  `/facca/manager/opening`; o saldo final (coluna SALDO da aba
+  MENSALIDADES) vira o saldo inicial do ano seguinte. A planilha é lida
+  no navegador e não vai para o repositório.
+- Pagamentos: em `/facca/manager/payments` o gerente envia o extrato da
+  conta do Nubank em CSV. O nome de quem pagou é o trecho depois do
+  primeiro "-" da descrição (como no facca_script). O site lembra qual
+  membro corresponde a cada nome e não lança a mesma transação duas vezes
+  (pelo Identificador do Nubank).
+- Lista de compras: em `/facca/manager/shopping` o gerente cola o pedido
+  do mercado (nome, quantidade e valor de cada item). Cada item vira um
+  gasto da FACCA ou do MP; os do MP podem somar no estoque de um produto
+  ou cadastrar um produto novo, com venda sugerida no dobro do custo.

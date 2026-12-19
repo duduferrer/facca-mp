@@ -1,0 +1,53 @@
+// Push para os gerentes quando alguém deixa algo esperando aprovação
+// (afastamento, reembolso, dispositivo). Cada gerente liga no perfil, por tipo.
+// Só do servidor; nunca derruba o pedido de quem enviou.
+import { db } from "@/lib/prisma";
+import { MANAGER_ROLE, roleHierarchy } from "@/lib/roles";
+import { pushConfigured, sendPushes } from "@/lib/notify";
+
+const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").replace(/\/$/, "");
+
+export type ApprovalKind = "absence" | "refund" | "mac";
+
+const prefField = {
+  absence: "pushApproveAbsence",
+  refund: "pushApproveRefund",
+  mac: "pushApproveMac",
+} as const;
+
+export const notifyManagers = async (alert: {
+  kind: ApprovalKind;
+  title: string;
+  body: string;
+  path: string;
+}) => {
+  try {
+    if (!pushConfigured()) return 0;
+    const managers = await db.user.findMany({
+      where: { notifyPush: true, [prefField[alert.kind]]: true },
+      select: { role: true, pushSubscriptions: true },
+    });
+    const items = managers
+      .filter((m) => roleHierarchy[m.role] >= roleHierarchy[MANAGER_ROLE])
+      .flatMap((m) => m.pushSubscriptions)
+      .map((target) => ({
+        target,
+        payload: { title: alert.title, body: alert.body, url: siteUrl() + alert.path },
+      }));
+    if (!items.length) return 0;
+    const result = await sendPushes(items);
+    if (result.gone.length) {
+      await db.pushSubscription.deleteMany({ where: { endpoint: { in: result.gone } } });
+    }
+    return result.sent;
+  } catch (e) {
+    console.error("Aviso aos gerentes falhou: " + e);
+    return 0;
+  }
+};
+
+/** Primeiro nome de um usuário, para o texto do aviso. */
+export const firstNameOf = async (userId: string) => {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+  return (user?.name ?? "").split(" ")[0] || "Alguém";
+};

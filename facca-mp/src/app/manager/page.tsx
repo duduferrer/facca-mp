@@ -4,7 +4,7 @@ import { managerLinks } from "./managerLinks";
 
 const ManagerHome = () => {
   return (
-    <div className="mt-24 mx-2 lg:mx-auto lg:max-w-3xl">
+    <div className="mt-4 mx-2 lg:mx-auto lg:max-w-3xl">
       <h1 className="font-bold text-lg text-center mb-4">GERÊNCIA</h1>
       <div className="grid gap-3 sm:grid-cols-2">
         {managerLinks.map((link) => (

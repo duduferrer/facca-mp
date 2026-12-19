@@ -35,8 +35,8 @@ const candidates = (token: string) => {
   return [...new Set([token, ...found])];
 };
 
-// 401 com o motivo no corpo e no cabeçalho X-Facca-Erro (o wget do OpenWrt
-// mostra os cabeçalhos com -S) e no log da Vercel.
+// 401 com o motivo no corpo, no cabeçalho X-Facca-Erro e no log da Vercel.
+// O WWW-Authenticate faz o wget do OpenWrt repetir o GET com a senha.
 const refuse = (req: NextRequest, reason: "sem-token" | "token-desconhecido", token: string) => {
   console.warn("[routers/mac] 401", {
     reason,

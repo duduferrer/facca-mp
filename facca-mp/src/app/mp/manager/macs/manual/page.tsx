@@ -161,11 +161,22 @@ uci show wireless | grep macfilter`}</CommandBlock>
           rode de novo: <Code>rm /root/mac.txt; /root/facca-mac-sync.sh</Code>.
         </li>
         <li>
-          <Code>falha ao buscar</Code>: token errado ou sem internet. Confira o passo 2 e, se
-          preciso, gere um Novo token.
+          <Code>token-desconhecido</Code> (erro 401): o token do roteador não é o que está salvo no
+          site. Compare o fim do arquivo (<Code>tail -c 5 /root/.facca_token</Code>) com o{" "}
+          <Code>token …XXXX</Code> do roteador no quadro Roteadores de facca.app.br. Um token gerado
+          numa prévia de teste do site não vale no site de verdade. Se não bater, gere um Novo token
+          em facca.app.br e rode o comando que aparece.
         </li>
         <li>
-          <Code>sem token</Code>: refaça o passo 5.
+          <Code>sem-token</Code> (erro 401): o token não chegou ao site. Confira se o arquivo{" "}
+          <Code>/root/.facca_token</Code> tem o token.
+        </li>
+        <li>
+          <Code>bad address</Code> ou <Code>not permitted</Code>: falta DNS ou internet. Confira o
+          passo 2.
+        </li>
+        <li>
+          <Code>sem token em /root/.facca_token</Code>: refaça o passo 5.
         </li>
         <li>
           Lista atualizada mas o Wi-Fi não filtra: confira <Code>REDES=</Code> no{" "}

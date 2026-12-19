@@ -36,8 +36,11 @@ fi
 TOKEN="$(tr -d ' \r\n' < "$TOKEN_FILE")"
 
 # O token vai no corpo do POST (não fica no endereço nem nos logs)
-if ! wget -q -T 30 -O "$TMP" --post-data="token=$TOKEN" "$URL"; then
-  log "falha ao buscar $URL (token errado ou sem internet)"
+# -S mostra os cabeçalhos da resposta: em caso de erro o site diz o motivo em
+# X-Facca-Erro (sem-token ou token-desconhecido), que vai para o log.
+if ! OUT="$(wget -S -T 30 -O "$TMP" --post-data="token=$TOKEN" "$URL" 2>&1)"; then
+  WHY="$(echo "$OUT" | grep -i -E 'x-facca-erro|error|bad address|not permitted|ssl' | tr -s ' \n' ' ')"
+  log "falha ao buscar $URL: ${WHY:-sem resposta (internet?)}"
   exit 1
 fi
 

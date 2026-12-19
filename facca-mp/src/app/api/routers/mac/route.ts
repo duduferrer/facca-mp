@@ -18,10 +18,39 @@ const readToken = async (req: NextRequest) => {
   return "";
 };
 
+// O token do site tem 32 letras de base64url. Se veio com sobra (aspas, \r,
+// "TOKEN" na frente), tenta também o pedaço que tem esse formato.
+const candidates = (token: string) => {
+  const found = token.match(/[A-Za-z0-9_-]{32}/g) ?? [];
+  return [...new Set([token, ...found])];
+};
+
+// 401 com o motivo no corpo e no cabeçalho X-Facca-Erro (o wget do OpenWrt
+// mostra os cabeçalhos com -S) e no log da Vercel.
+const refuse = (req: NextRequest, reason: "sem-token" | "token-desconhecido", token: string) => {
+  console.warn("[routers/mac] 401", {
+    reason,
+    method: req.method,
+    contentType: req.headers.get("content-type"),
+    contentLength: req.headers.get("content-length"),
+    chunked: req.headers.get("transfer-encoding"),
+    tokenLength: token.length,
+    tokenEnd: token.slice(-4),
+  });
+  const text =
+    reason == "sem-token"
+      ? "nenhum token recebido: mande token=... no corpo do POST\n"
+      : "token não confere com nenhum roteador: gere um novo em facca.app.br, Gerência > Endereços MAC\n";
+  return new NextResponse(text, { status: 401, headers: { "X-Facca-Erro": reason } });
+};
+
 const handle = async (req: NextRequest) => {
   const token = await readToken(req);
-  const router = token ? await db.macRouter.findUnique({ where: { tokenHash: sha256(token) } }) : null;
-  if (!router) return new NextResponse("token inválido\n", { status: 401 });
+  if (!token) return refuse(req, "sem-token", token);
+  const router = await db.macRouter.findFirst({
+    where: { tokenHash: { in: candidates(token).map(sha256) } },
+  });
+  if (!router) return refuse(req, "token-desconhecido", token);
 
   const txt = await approvedMacTxt();
   await db.macRouter.update({

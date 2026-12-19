@@ -6,13 +6,16 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import ConfirmButton from "@/components/confirmButton";
 import RoutersCard from "./routersCard";
+import LinkSuggestionsCard from "@/components/linkSuggestionsCard";
 import { toast } from "@/hooks/use-toast";
 import {
   addMacDevice,
   approveMacDevice,
   deleteMacDevice,
   deleteMacGroup,
+  applyMacLinks,
   getMacGroups,
+  getMacLinkSuggestions,
   getMacTxt,
   importMacDevices,
   MacDeviceItem,
@@ -143,6 +146,35 @@ const MacManager = () => {
       </Card>
 
       <RoutersCard refreshKey={version} />
+
+      <LinkSuggestionsCard
+        title="Ligar MACs aos membros da FACCA"
+        description="Liga cada pessoa sem membro ao membro certo, quando só há uma opção."
+        load={async () => {
+          const r = await getMacLinkSuggestions();
+          return r
+            ? {
+                rows: r.sure.map((s) => ({
+                  id: `${s.key}|${s.memberId}`,
+                  left: `${s.ownerName} (${s.devices} MAC)`,
+                  right: s.memberName,
+                  reason: s.reason,
+                })),
+                unsure: r.unsure,
+                unmatched: r.unmatched,
+              }
+            : undefined;
+        }}
+        apply={(ids) =>
+          applyMacLinks(
+            ids.map((id) => {
+              const [key, memberId] = id.split("|");
+              return { key, memberId };
+            }),
+          )
+        }
+        onDone={load}
+      />
 
       <Card className="p-4">
         <h2 className="mb-2 font-semibold">Esperando aprovação ({pending.length})</h2>

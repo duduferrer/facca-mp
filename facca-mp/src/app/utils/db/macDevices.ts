@@ -5,6 +5,7 @@ import { getManager } from "@/lib/auth";
 import { isRandomMac, normalizeMac, parseMacImport } from "@/lib/mac";
 import { approvedMacTxt, newRouterToken, sha256 } from "@/lib/macTxt";
 import { notifyManagers } from "@/lib/managerAlerts";
+import { MacLinkSuggestion, suggestMacLinks } from "@/lib/memberLinking";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -387,4 +388,76 @@ export const deleteMacRouter = async (id: string): Promise<Result> => {
   if (!(await getManager())) return { ok: false, error: "Sem permissão." };
   await db.macRouter.deleteMany({ where: { id } });
   return { ok: true };
+};
+
+/**
+ * Ligações sugeridas entre grupos de MAC sem membro e membros da FACCA, só
+ * quando o casamento é seguro (ver memberLinking.ts). Só gerentes.
+ */
+export const getMacLinkSuggestions = async (): Promise<
+  { sure: MacLinkSuggestion[]; unsure: string[]; unmatched: string[] } | undefined
+> => {
+  if (!(await getManager())) return undefined;
+  const [devices, members] = await Promise.all([
+    db.macDevice.findMany({
+      where: { memberId: null },
+      select: { ownerName: true, userId: true, memberId: true },
+    }),
+    db.faccaMember.findMany({ select: { id: true, name: true, userId: true } }),
+  ]);
+  const groups = new Map<
+    string,
+    { key: string; ownerName: string; devices: number; userIds: string[] }
+  >();
+  for (const d of devices) {
+    const key = groupKey(d);
+    const g = groups.get(key) ?? { key, ownerName: d.ownerName, devices: 0, userIds: [] };
+    g.devices++;
+    if (d.userId && !g.userIds.includes(d.userId)) g.userIds.push(d.userId);
+    groups.set(key, g);
+  }
+  const result = suggestMacLinks([...groups.values()], members);
+  result.sure.sort((a, b) => a.ownerName.localeCompare(b.ownerName, "pt-BR"));
+  result.unsure.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  result.unmatched.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return result;
+};
+
+/**
+ * Liga os grupos escolhidos aos membros. Dispositivos sem conta do site
+ * passam a ser da conta ligada ao membro, se houver. Só gerentes.
+ */
+export const applyMacLinks = async (
+  pairs: { key: string; memberId: string }[],
+): Promise<{ ok: true; linked: number; skipped: number } | { ok: false; error: string }> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  if (!Array.isArray(pairs) || !pairs.length) return { ok: false, error: "Nada para ligar." };
+  if (pairs.length > 300) return { ok: false, error: "Muitas ligações de uma vez." };
+  let linked = 0;
+  let skipped = 0;
+  for (const pair of pairs) {
+    const key = String(pair?.key ?? "");
+    const member = await db.faccaMember.findUnique({
+      where: { id: String(pair?.memberId ?? "") },
+      select: { id: true, name: true, userId: true },
+    });
+    // só grupos ainda sem membro
+    const ids = key.startsWith("n:") ? (await devicesOfGroup(key)).map((d) => d.id) : [];
+    if (!member || !ids.length) {
+      skipped++;
+      continue;
+    }
+    await db.macDevice.updateMany({
+      where: { id: { in: ids } },
+      data: { memberId: member.id, ownerName: member.name },
+    });
+    if (member.userId) {
+      await db.macDevice.updateMany({
+        where: { id: { in: ids }, userId: null },
+        data: { userId: member.userId },
+      });
+    }
+    linked++;
+  }
+  return { ok: true, linked, skipped };
 };

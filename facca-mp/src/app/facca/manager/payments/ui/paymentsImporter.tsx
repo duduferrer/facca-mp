@@ -17,6 +17,8 @@ import {
 } from "@/app/utils/db/facca/payments";
 import { getFaccaMembers, ManagedMember } from "@/app/utils/db/facca/members";
 import { parseNubankCsv } from "@/lib/nubankStatement";
+import { getOpenPayIntents, OpenIntent } from "@/app/utils/db/payIntents";
+import { matchIntents } from "@/lib/matchIntents";
 
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -29,12 +31,15 @@ const PaymentsImporter = () => {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [payments, setPayments] = useState<ManagedPayment[]>();
   const [isLoading, setLoading] = useState(false);
+  const [intents, setIntents] = useState<OpenIntent[]>([]);
+  const [skipIntent, setSkipIntent] = useState<Record<string, boolean>>({});
   const [manual, setManual] = useState({ memberId: "", date: "", value: "", description: "" });
 
   const loadPayments = () => getFaccaPayments(50).then(setPayments);
   useEffect(() => {
     getFaccaMembers().then((list) => setMembers(list ?? []));
     loadPayments();
+    getOpenPayIntents("FACCA").then((list) => setIntents(list ?? []));
   }, []);
 
   const showError = (description: string) =>
@@ -62,6 +67,13 @@ const PaymentsImporter = () => {
     );
   };
 
+  const intentFor = matchIntents(
+    (rows ?? [])
+      .filter((r) => !r.imported)
+      .map((r) => ({ key: r.externalId, payerId: chosen[r.externalId], value: r.value })),
+    intents.map((i) => ({ ...i, payerId: i.payerMemberId ?? "" })),
+  );
+
   const selected =
     rows?.filter((r) => !r.imported && checked[r.externalId] && chosen[r.externalId]) ?? [];
 
@@ -69,7 +81,14 @@ const PaymentsImporter = () => {
     if (!selected.length || isLoading) return;
     setLoading(true);
     const result = await importFaccaPayments(
-      selected.map((r) => ({ ...r, memberId: chosen[r.externalId] })),
+      selected.map((r) => ({
+        ...r,
+        memberId: chosen[r.externalId],
+        intentId:
+          intentFor[r.externalId] && !skipIntent[r.externalId]
+            ? intentFor[r.externalId].id
+            : undefined,
+      })),
     );
     setLoading(false);
     if (!result.ok) return showError(result.error);
@@ -79,6 +98,7 @@ const PaymentsImporter = () => {
     });
     setRows(undefined);
     loadPayments();
+    getOpenPayIntents("FACCA").then((list) => setIntents(list ?? []));
   };
 
   const handleManual = async (e: React.FormEvent) => {
@@ -174,6 +194,24 @@ const PaymentsImporter = () => {
                             setChosen({ ...chosen, [row.externalId]: v });
                             setChecked({ ...checked, [row.externalId]: !!v });
                           })}
+                      {!row.imported && intentFor[row.externalId] ? (
+                        <label className="mt-1 flex items-center gap-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={!skipIntent[row.externalId]}
+                            onChange={(e) =>
+                              setSkipIntent({
+                                ...skipIntent,
+                                [row.externalId]: !e.target.checked,
+                              })
+                            }
+                          />
+                          {BRL.format(intentFor[row.externalId].value)} vai para{" "}
+                          {intentFor[row.externalId].targetName} (pagou para alguém)
+                        </label>
+                      ) : (
+                        <></>
+                      )}
                     </td>
                   </tr>
                 ))}

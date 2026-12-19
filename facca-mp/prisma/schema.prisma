@@ -160,6 +160,7 @@ model User {
   balance        Decimal              @default(0) @db.Decimal(6, 2)
   faccaMember    FaccaMember?
   refundRequests RefundRequest[]
+  payIntents     PayIntent[]
 
   @@map("users")
 }
@@ -325,4 +326,22 @@ model RefundRequest {
   createdAt    DateTime      @default(now())
 
   @@index([status])
+}
+
+// "Pagar para alguém": a pessoa gera um Pix que paga (também) a dívida de
+// outra. Quando o pagamento entra pela importação do extrato, o gerente
+// confirma e o valor da outra pessoa é passado para ela.
+model PayIntent {
+  id             String        @id @default(cuid())
+  payerUserId    String
+  payer          User          @relation(fields: [payerUserId], references: [id], onDelete: Cascade)
+  kind           BalanceTarget
+  targetUserId   String? // MP: usuário que recebe
+  targetMemberId String? // FACCA: membro que recebe
+  value          Decimal       @db.Decimal(8, 2) // parte da outra pessoa
+  ownValue       Decimal       @default(0) @db.Decimal(8, 2) // parte de quem paga
+  usedAt         DateTime?
+  createdAt      DateTime      @default(now())
+
+  @@index([payerUserId, kind])
 }

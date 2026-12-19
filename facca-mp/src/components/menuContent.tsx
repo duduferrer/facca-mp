@@ -4,6 +4,7 @@ import {
   CircleUserRound,
   HandCoinsIcon,
   LandmarkIcon,
+  ListOrderedIcon,
   LogInIcon,
   LogOutIcon,
   MoonIcon,
@@ -24,11 +25,14 @@ import Link from "next/link";
 import PaymentQrCode from "./ui/paymentQrCode";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
+import { getMyFaccaBalance } from "@/app/utils/db/debtorsList";
 
 const MenuContent = () => {
   const { setProducts, products } = useContext(CartContext);
   const [paymentVisible, setPaymentVisible] = useState(false);
   const [faccaPaymentVisible, setFaccaPaymentVisible] = useState(false);
+  // Saldo da FACCA: undefined = carregando, null = não é membro
+  const [faccaBalance, setFaccaBalance] = useState<number | null>();
   const [amount, setAmount] = useState("");
   const [userId, setUserId] = useState("");
   const handleLoginClick = async () => {
@@ -59,6 +63,12 @@ const MenuContent = () => {
       setUserId(data.user.id);
     }
   }, [products, data]);
+
+  useEffect(() => {
+    if (status == "authenticated") {
+      getMyFaccaBalance().then(setFaccaBalance);
+    }
+  }, [status]);
 
   useEffect(() => {
     theme == "dark" ? setChecked(true) : setChecked(false);
@@ -106,11 +116,23 @@ const MenuContent = () => {
                   </span>
                 </p>
               </div>
-              <div className="py-5">
+              <div className="py-5 space-y-1">
                 <p>
-                  Saldo:{" "}
+                  Saldo MP:{" "}
                   <span className="font-semibold text-lg">{balance}</span>
                 </p>
+                {faccaBalance !== undefined && faccaBalance !== null ? (
+                  <p>
+                    Saldo FACCA:{" "}
+                    <span
+                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-red-600" : ""}`}
+                    >
+                      {BRL.format(faccaBalance)}
+                    </span>
+                  </p>
+                ) : (
+                  <></>
+                )}
               </div>
             </>
           )}
@@ -154,6 +176,13 @@ const MenuContent = () => {
               </Link>
             </SheetClose>
             <SheetClose asChild>
+              <Link href={"/facca/devedores"}>
+                <Button className="w-full mb-2" variant={"outline"}>
+                  <ListOrderedIcon className="mr-2" /> Quem deve
+                </Button>
+              </Link>
+            </SheetClose>
+            <SheetClose asChild>
               <Link
                 href={
                   "https://docs.google.com/spreadsheets/d/1_qWFPbSwYVTczaZXwCXFwA4WePTeNJ8x9lRDaVxqWCI/edit?gid=0#gid=0"
@@ -191,8 +220,15 @@ const MenuContent = () => {
             </Button>
             {faccaPaymentVisible ? (
               <PaymentQrCode
-                pix={generatePixFacca()}
-                title="Pix da FACCA (digite o valor no app do banco)"
+                // Membro devendo: Pix já com o valor. Senão, Pix sem valor.
+                pix={generatePixFacca(
+                  faccaBalance && faccaBalance < 0 ? String(-faccaBalance) : undefined,
+                )}
+                title={
+                  faccaBalance && faccaBalance < 0
+                    ? `Pix da FACCA: ${BRL.format(-faccaBalance)}`
+                    : "Pix da FACCA (digite o valor no app do banco)"
+                }
                 emptyMessage="Pix da FACCA não configurado"
               />
             ) : (

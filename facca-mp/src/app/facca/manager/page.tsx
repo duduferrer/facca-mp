@@ -4,6 +4,7 @@ import {
   CoinsIcon,
   FileSpreadsheetIcon,
   FileUpIcon,
+  ShoppingCartIcon,
   UsersIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -14,6 +15,12 @@ const links = [
     label: "Pagamentos",
     description: "Importar o extrato do Nubank e lançar pagamentos",
     icon: FileUpIcon,
+  },
+  {
+    href: "/facca/manager/shopping",
+    label: "Lista de compras",
+    description: "Colar o pedido do mercado e lançar os gastos e o estoque",
+    icon: ShoppingCartIcon,
   },
   {
     href: "/facca/manager/members",

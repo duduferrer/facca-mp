@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CopyIcon, RouterIcon } from "lucide-react";
+import Link from "next/link";
+import { BookOpenIcon, CopyIcon, RouterIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,11 @@ const RoutersCard = ({ refreshKey }: { refreshKey: number }) => {
         Cada roteador busca o mac.txt aqui a cada 5 minutos e só atualiza a whitelist quando a
         lista muda.
       </p>
+      <Button asChild size="sm" variant="outline">
+        <Link href="/mp/manager/macs/manual">
+          <BookOpenIcon className="mr-2 size-4" /> Manual do roteador: do OpenWrt ao cron
+        </Link>
+      </Button>
       {routers.length ? (
         <ul className="divide-y text-sm">
           {routers.map((r) => (

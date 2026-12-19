@@ -2,12 +2,14 @@
 # Busca o mac.txt no site da FACCA e, se mudou, troca /root/mac.txt e roda o
 # script da whitelist. Feito para OpenWrt (BusyBox/uclient-fetch).
 #
-# Instalação (no roteador, por SSH):
-#   1. Copie este arquivo para /root/facca-mac-sync.sh e rode:
+# Passo a passo completo (do OpenWrt ao cron): site da FACCA, Gerência >
+# Endereços MAC > Manual do roteador. O resumo:
+#   1. Baixe este arquivo no roteador e deixe executável:
+#        wget -O /root/facca-mac-sync.sh https://facca.app.br/roteador/facca-mac-sync.sh
 #        chmod +x /root/facca-mac-sync.sh
 #   2. Salve o token do roteador (gerado em Gerência > Endereços MAC):
 #        echo 'TOKEN' > /root/.facca_token && chmod 600 /root/.facca_token
-#   3. Teste: /root/facca-mac-sync.sh && logread -e facca-mac
+#   3. Teste: /root/facca-mac-sync.sh; logread -e facca-mac
 #   4. Agende a cada 5 minutos:
 #        echo '*/5 * * * * /root/facca-mac-sync.sh' >> /etc/crontabs/root
 #        /etc/init.d/cron enable && /etc/init.d/cron restart
@@ -55,6 +57,9 @@ fi
 cp "$TMP" "$DEST"
 log "mac.txt atualizado: $LINES MACs"
 
+# Roda o script da whitelist de dentro da pasta dele: assim um script que lê
+# "mac.txt" ou "../lib/functions.sh" pelo caminho relativo também funciona.
+cd "$(dirname "$WHITELIST_SCRIPT")" || exit 1
 if [ -x "$WHITELIST_SCRIPT" ]; then
   "$WHITELIST_SCRIPT" && log "whitelist atualizada" || log "o script $WHITELIST_SCRIPT deu erro"
 else

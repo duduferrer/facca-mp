@@ -35,9 +35,13 @@ if [ ! -s "$TOKEN_FILE" ]; then
 fi
 TOKEN="$(tr -d ' \r\n' < "$TOKEN_FILE")"
 
-# O token vai no corpo do POST (não fica no endereço nem nos logs)
-if ! wget -q -T 30 -O "$TMP" --post-data="token=$TOKEN" "$URL"; then
-  log "falha ao buscar $URL (token errado ou sem internet)"
+# O token vai como senha (HTTP Basic) num GET. O wget do OpenWrt (uclient-fetch)
+# não tem --header nem -S, e o corpo de um POST feito por ele não chegava ao
+# site. No GET ele manda a senha sozinho depois do primeiro 401 do site.
+# O token não fica no endereço nem nos logs.
+if ! OUT="$(wget -T 30 -O "$TMP" --user=roteador --password="$TOKEN" "$URL" 2>&1)"; then
+  WHY="$(echo "$OUT" | grep -i -E 'error|bad address|not permitted|ssl|fail' | tr -s ' \n' ' ')"
+  log "falha ao buscar $URL: ${WHY:-sem resposta (internet?)}"
   exit 1
 fi
 

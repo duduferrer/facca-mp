@@ -1,5 +1,5 @@
 // Push para os gerentes quando alguém deixa algo esperando aprovação
-// (afastamento, reembolso, dispositivo). Cada gerente liga no perfil.
+// (afastamento, reembolso, dispositivo). Cada gerente liga no perfil, por tipo.
 // Só do servidor; nunca derruba o pedido de quem enviou.
 import { db } from "@/lib/prisma";
 import { MANAGER_ROLE, roleHierarchy } from "@/lib/roles";
@@ -7,11 +7,24 @@ import { pushConfigured, sendPushes } from "@/lib/notify";
 
 const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").replace(/\/$/, "");
 
-export const notifyManagers = async (alert: { title: string; body: string; path: string }) => {
+export type ApprovalKind = "absence" | "refund" | "mac";
+
+const prefField = {
+  absence: "pushApproveAbsence",
+  refund: "pushApproveRefund",
+  mac: "pushApproveMac",
+} as const;
+
+export const notifyManagers = async (alert: {
+  kind: ApprovalKind;
+  title: string;
+  body: string;
+  path: string;
+}) => {
   try {
     if (!pushConfigured()) return 0;
     const managers = await db.user.findMany({
-      where: { notifyManagerPush: true },
+      where: { notifyPush: true, [prefField[alert.kind]]: true },
       select: { role: true, pushSubscriptions: true },
     });
     const items = managers

@@ -58,6 +58,7 @@ const toItem = (d: {
 
 const alertNewDevice = (name: string) =>
   notifyManagers({
+    kind: "mac",
     title: "Dispositivo para aprovar",
     body: `${name.split(" ")[0] || "Alguém"} cadastrou um dispositivo no Wi-Fi.`,
     path: "/mp/manager/macs",

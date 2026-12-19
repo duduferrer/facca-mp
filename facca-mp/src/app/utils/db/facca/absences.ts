@@ -33,6 +33,7 @@ export const registerMyAbsence = async (
     },
   });
   await notifyManagers({
+    kind: "absence",
     title: "Afastamento para aprovar",
     body: `${member.name} registrou um afastamento.`,
     path: "/facca/manager/absences",

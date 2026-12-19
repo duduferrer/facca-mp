@@ -5,11 +5,12 @@ import { Card } from "./ui/card";
 import { Switch } from "./ui/switch";
 import { toast } from "@/hooks/use-toast";
 import {
+  disableMyPush,
   getMyNotificationPrefs,
+  NotificationKey,
   NotificationPrefs,
   savePushSubscription,
-  setMyManagerPush,
-  setMyNotificationPrefs,
+  setMyNotificationPref,
 } from "@/app/utils/db/notifications";
 
 const urlBase64ToUint8Array = (base64: string) => {
@@ -35,7 +36,18 @@ export const subscribeThisDevice = async () => {
   return result.ok ? null : result.error;
 };
 
-// Opções de aviso no perfil. Ligadas por padrão; a pessoa pode desligar.
+const balanceRows: { label: string; email: NotificationKey; push: NotificationKey }[] = [
+  { label: "FACCA atualizada", email: "emailFacca", push: "pushFacca" },
+  { label: "Marketplace atualizado", email: "emailMp", push: "pushMp" },
+];
+
+const approvalRows: { label: string; push: NotificationKey }[] = [
+  { label: "Afastamento para aprovar", push: "pushApproveAbsence" },
+  { label: "Reembolso para aprovar", push: "pushApproveRefund" },
+  { label: "Dispositivo do Wi-Fi para aprovar", push: "pushApproveMac" },
+];
+
+// Opções de aviso no perfil: a pessoa escolhe cada tipo, por email e por push.
 const NotificationSettings = () => {
   const [prefs, setPrefs] = useState<NotificationPrefs | null>();
 
@@ -45,87 +57,105 @@ const NotificationSettings = () => {
   }, []);
 
   if (!prefs) return <></>;
+  const deviceOn = prefs.push && prefs.pushDevices > 0;
 
-  const save = async (next: { email: boolean; push: boolean }) => {
-    const result = await setMyNotificationPrefs(next);
-    if (!result.ok) {
-      toast({ variant: "destructive", title: "Erro", description: result.error });
+  const fail = (description?: string) =>
+    toast({ variant: "destructive", title: "Notificações", description });
+
+  const turnOnDevice = async () => {
+    const error = await subscribeThisDevice();
+    if (error) {
+      fail(error);
+      return false;
     }
-    load();
+    return true;
   };
 
-  const handlePush = async (on: boolean) => {
+  const handleDevice = async (on: boolean) => {
     if (on) {
-      const error = await subscribeThisDevice();
-      if (error) {
-        toast({ variant: "destructive", title: "Notificações", description: error });
-        return;
-      }
-      toast({ title: "Notificações ativadas neste aparelho" });
-      load();
+      if (await turnOnDevice()) toast({ title: "Notificações ativadas neste aparelho" });
     } else {
-      await save({ email: prefs.email, push: false });
-    }
-  };
-
-  const handleManagerPush = async (on: boolean) => {
-    if (on && !(prefs.push && prefs.pushDevices > 0)) {
-      const error = await subscribeThisDevice();
-      if (error) {
-        toast({ variant: "destructive", title: "Notificações", description: error });
-        return;
-      }
-    }
-    const result = await setMyManagerPush(on);
-    if (!result.ok) {
-      toast({ variant: "destructive", title: "Erro", description: result.error });
+      const result = await disableMyPush();
+      if (!result.ok) fail(result.error);
     }
     load();
   };
+
+  const handleType = async (key: NotificationKey, on: boolean) => {
+    // Ligar um aviso por push sem aparelho ativo: pede a permissão antes
+    if (on && key.startsWith("push") && !deviceOn && !(await turnOnDevice())) return;
+    const result = await setMyNotificationPref(key, on);
+    if (!result.ok) fail(result.error);
+    load();
+  };
+
+  const pushCell = (key: NotificationKey) =>
+    prefs.pushAvailable ? (
+      <Switch
+        checked={deviceOn && prefs.types[key]}
+        onCheckedChange={(on) => handleType(key, on)}
+        aria-label="Push"
+      />
+    ) : (
+      <span className="text-xs text-muted-foreground">—</span>
+    );
 
   return (
     <Card className="space-y-3 p-4">
       <h2 className="flex items-center gap-2 font-semibold">
-        <BellIcon className="size-4" /> Avisos de saldo
+        <BellIcon className="size-4" /> Avisos
       </h2>
-      <label className="flex items-center justify-between gap-2 text-sm">
-        Receber por email
-        <Switch
-          checked={prefs.email}
-          onCheckedChange={(email) => save({ email, push: prefs.push })}
-        />
-      </label>
       {prefs.pushAvailable ? (
         <label className="flex items-center justify-between gap-2 text-sm">
           <span>
-            Notificações no celular
+            Notificações neste aparelho
             <span className="block text-xs text-muted-foreground">
-              {prefs.push && prefs.pushDevices
-                ? `Ativas em ${prefs.pushDevices} aparelho(s). Ligue de novo para ativar neste.`
-                : "Ligue para ativar neste aparelho."}
+              {deviceOn
+                ? `Ativas em ${prefs.pushDevices} aparelho(s). Ligue de novo para incluir este.`
+                : "Ligue para receber notificações no celular."}
             </span>
           </span>
-          <Switch
-            checked={prefs.push && prefs.pushDevices > 0}
-            onCheckedChange={handlePush}
-          />
+          <Switch checked={deviceOn} onCheckedChange={handleDevice} />
         </label>
       ) : (
         <></>
       )}
-      {prefs.isManager && prefs.pushAvailable ? (
-        <label className="flex items-center justify-between gap-2 text-sm">
-          <span>
-            Gerência: avisar quando houver algo para aprovar
-            <span className="block text-xs text-muted-foreground">
-              Afastamentos, reembolsos e dispositivos do Wi-Fi.
-            </span>
-          </span>
-          <Switch checked={prefs.managerPush} onCheckedChange={handleManagerPush} />
-        </label>
-      ) : (
-        <></>
-      )}
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th className="text-left font-normal">Aviso</th>
+            <th className="w-16 font-normal">Email</th>
+            <th className="w-16 font-normal">Push</th>
+          </tr>
+        </thead>
+        <tbody>
+          {balanceRows.map((row) => (
+            <tr key={row.label}>
+              <td className="py-1">{row.label}</td>
+              <td className="text-center">
+                <Switch
+                  checked={prefs.types[row.email]}
+                  onCheckedChange={(on) => handleType(row.email, on)}
+                  aria-label="Email"
+                />
+              </td>
+              <td className="text-center">{pushCell(row.push)}</td>
+            </tr>
+          ))}
+          {prefs.isManager
+            ? approvalRows.map((row) => (
+                <tr key={row.label}>
+                  <td className="py-1">
+                    {row.label}
+                    <span className="block text-xs text-muted-foreground">Gerência</span>
+                  </td>
+                  <td />
+                  <td className="text-center">{pushCell(row.push)}</td>
+                </tr>
+              ))
+            : null}
+        </tbody>
+      </table>
     </Card>
   );
 };

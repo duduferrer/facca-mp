@@ -194,6 +194,8 @@ model FaccaMember {
   opening     FaccaOpening?
   payments    FaccaPayment[]
   payerNames  FaccaPayerName[]
+  pauses      FaccaPause[]
+  extras      FaccaExtra[]
 }
 
 // Afastamento (férias, licença etc.). Desconta da mensalidade os dias
@@ -257,4 +259,41 @@ model FaccaPayerName {
   key      String      @id // nome normalizado
   memberId String
   member   FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+// Afastamento longo: o membro fica fora da FACCA (sem mensalidade) de
+// beginDate até endDate. Sem endDate = ainda afastado; o próprio membro
+// informa o retorno.
+model FaccaPause {
+  id          String      @id @default(cuid())
+  memberId    String
+  member      FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  beginDate   DateTime    @db.Date
+  endDate     DateTime?   @db.Date
+  observation String?
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  @@index([memberId])
+}
+
+enum FaccaExtraType {
+  CREDIT
+  DEBIT
+}
+
+// Crédito ou débito extra no saldo do membro (como a aba EXTRAS da
+// planilha).
+model FaccaExtra {
+  id          String         @id @default(cuid())
+  memberId    String
+  member      FaccaMember    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  type        FaccaExtraType
+  value       Decimal        @db.Decimal(8, 2)
+  description String?
+  date        DateTime       @db.Date
+  createdById String
+  createdAt   DateTime       @default(now())
+
+  @@index([memberId])
 }

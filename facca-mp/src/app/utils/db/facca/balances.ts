@@ -11,6 +11,8 @@ export const loadFaccaMembers = () =>
         select: { id: true, date: true, value: true },
         orderBy: { date: "desc" },
       },
+      pauses: { orderBy: { beginDate: "desc" } },
+      extras: { orderBy: { date: "desc" } },
       absences: {
         select: {
           id: true,
@@ -35,7 +37,25 @@ export const loadFeesByYear = async () => {
   return feesByYear;
 };
 
-/** Saldo de hoje do membro: saldo inicial + pagamentos − mensalidades. */
+// Fim usado para um afastamento longo que ainda não acabou
+const OPEN_END = new Date(Date.UTC(2100, 11, 31));
+
+/**
+ * Dias que descontam da mensalidade: afastamentos aprovados e afastamentos
+ * longos (que vão até hoje e além enquanto o membro não volta).
+ */
+export const discountRanges = (member: LoadedMember) => [
+  ...member.absences.filter((a) => a.status == "APPROVED"),
+  ...member.pauses.map((p) => ({
+    beginDate: p.beginDate,
+    endDate: p.endDate ?? OPEN_END,
+  })),
+];
+
+/**
+ * Saldo de hoje do membro: saldo inicial + pagamentos + créditos extras −
+ * débitos extras − mensalidades.
+ */
 export const balanceOf = (
   member: LoadedMember,
   feesByYear: Record<number, Record<number, number>>,
@@ -50,11 +70,17 @@ export const balanceOf = (
   const payments = roundMoney(
     member.payments
       .filter((p) => p.date.getUTCFullYear() >= startYear)
-      .reduce((sum, p) => sum + Number(p.value), 0),
+      .reduce((sum, p) => sum + Number(p.value), 0) +
+      member.extras
+        .filter((e) => e.date.getUTCFullYear() >= startYear)
+        .reduce(
+          (sum, e) => sum + (e.type == "CREDIT" ? 1 : -1) * Number(e.value),
+          0,
+        ),
   );
   return memberBalance({
     member,
-    absences: member.absences.filter((a) => a.status == "APPROVED"),
+    absences: discountRanges(member),
     feesByYear,
     opening,
     payments,

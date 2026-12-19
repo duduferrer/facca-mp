@@ -4,6 +4,8 @@ import {
   CoinsIcon,
   FileSpreadsheetIcon,
   FileUpIcon,
+  PauseCircleIcon,
+  DiffIcon,
   ShoppingCartIcon,
   UsersIcon,
 } from "lucide-react";
@@ -21,6 +23,18 @@ const links = [
     label: "Lista de compras",
     description: "Colar o pedido do mercado e lançar os gastos e o estoque",
     icon: ShoppingCartIcon,
+  },
+  {
+    href: "/facca/manager/extras",
+    label: "Extras",
+    description: "Créditos e débitos extras por pessoa",
+    icon: DiffIcon,
+  },
+  {
+    href: "/facca/manager/pauses",
+    label: "Afastamento longo",
+    description: "Deixar um membro fora da FACCA até ele voltar",
+    icon: PauseCircleIcon,
   },
   {
     href: "/facca/manager/members",

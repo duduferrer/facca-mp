@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFFBF5" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFCF4" },
     { media: "(prefers-color-scheme: dark)", color: "#1A110B" },
   ],
 };
@@ -63,6 +63,9 @@ export default function RootLayout({
               <Header />
               {/* o header é fixo e tem 80px (h-20): o conteúdo começa logo abaixo dele */}
               <main className="pt-20">{children}</main>
+              <footer className="px-4 py-6 text-center text-xs text-muted-foreground">
+                FACCA - Fundo de Apoio ao Controlador Carente e Cansado ™
+              </footer>
             </CartProvider>
           </AuthProvider>
         </ThemeProvider>

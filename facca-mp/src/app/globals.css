@@ -5,9 +5,9 @@
 @layer base {
   /* Identidade visual "Cantina com faca no pires" (direção C, teste 1) */
   .light {
-    --background: 36 100% 98%; /* Leite #FFFBF5 */
+    --background: 0 0% 100%; /* Branco #FFFFFF */
     --foreground: 23 43% 8%; /* Torra #1E130C */
-    --card: 0 0% 100%;
+    --card: 44 100% 97.8%; /* #FFFCF4: cabeçalho e cards */
     --card-foreground: 23 43% 8%;
     --popover: 0 0% 100%;
     --popover-foreground: 23 43% 8%;

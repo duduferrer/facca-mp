@@ -1,0 +1,41 @@
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: facca-mp
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Banco descartável só para os testes: entra sem senha
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: facca_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/facca_test
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: facca-mp/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: npm test

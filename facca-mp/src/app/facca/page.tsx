@@ -1,23 +1,144 @@
 import Link from "next/link";
+import { ChevronLeftIcon, ChevronRightIcon, ShieldCheckIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getFaccaOverview } from "@/app/utils/db/facca/overview";
+import { BRL } from "@/app/utils/convertAsCurrency";
+import { MONTHS } from "@/lib/faccaFees";
+import LoginButton from "./ui/loginButton";
+import MyAbsences from "./ui/myAbsences";
 
 export const metadata = { title: "FACCA" };
+export const dynamic = "force-dynamic";
 
-// Área da FACCA. As funções (membros, mensalidades, afastamentos,
-// gastos e importação de extrato) entram nos próximos passos.
-const FaccaPage = () => {
+const money = (value: number | null) => (value === null ? "–" : BRL.format(value));
+
+const FaccaPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ ano?: string }>;
+}) => {
+  const { ano } = await searchParams;
+  const overview = await getFaccaOverview(ano ? Number(ano) : undefined);
+
+  if (!overview) {
+    return (
+      <div className="mx-auto max-w-xl px-4 pt-4">
+        <h1 className="mb-4 text-2xl font-bold">FACCA</h1>
+        <Card className="space-y-4 p-4">
+          <p className="text-sm text-secondary-foreground">
+            Entre com a sua conta para ver as mensalidades da FACCA.
+          </p>
+          <LoginButton />
+        </Card>
+      </div>
+    );
+  }
+
+  const { year, me, members, isManager } = overview;
   return (
-    <div className="mx-auto max-w-xl px-4 pt-4">
-      <h1 className="mb-4 text-2xl font-bold">FACCA</h1>
+    <div className="mx-auto max-w-5xl space-y-4 px-4 pt-4 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">FACCA</h1>
+        <div className="flex items-center gap-2">
+          <Link href={`/facca?ano=${year - 1}`} aria-label="Ano anterior">
+            <Button variant="outline" size="icon">
+              <ChevronLeftIcon />
+            </Button>
+          </Link>
+          <span className="font-semibold">{year}</span>
+          <Link href={`/facca?ano=${year + 1}`} aria-label="Próximo ano">
+            <Button variant="outline" size="icon">
+              <ChevronRightIcon />
+            </Button>
+          </Link>
+          {isManager ? (
+            <Link href="/facca/manager">
+              <Button variant="outline">
+                <ShieldCheckIcon className="mr-2" /> Gerência
+              </Button>
+            </Link>
+          ) : (
+            <></>
+          )}
+        </div>
+      </div>
+
+      {me ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="p-4">
+            <h2 className="mb-2 font-semibold">
+              Suas mensalidades em {year}
+            </h2>
+            <table className="w-full text-sm">
+              <tbody>
+                {MONTHS.map((month, i) => (
+                  <tr key={month} className="border-b last:border-0">
+                    <td className="py-1">{month}</td>
+                    <td className="py-1 text-right">{money(me.fees[i])}</td>
+                  </tr>
+                ))}
+                <tr className="font-semibold">
+                  <td className="pt-2">Total</td>
+                  <td className="pt-2 text-right">{BRL.format(me.total)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </Card>
+          <MyAbsences absences={me.absences} />
+        </div>
+      ) : (
+        <Card className="p-4 text-sm text-secondary-foreground">
+          Sua conta ainda não está ligada a um membro da FACCA. Fale com um
+          gerente para ver as suas mensalidades e registrar afastamentos.
+        </Card>
+      )}
+
       <Card className="p-4">
-        <p className="mb-4 text-sm text-secondary-foreground">
-          Em breve aqui: membros, mensalidades, afastamentos, gastos e o seu
-          saldo na FACCA.
-        </p>
-        <Link href={"/mp"}>
-          <Button variant={"outline"}>Ir para o marketplace</Button>
-        </Link>
+        <h2 className="mb-2 font-semibold">Mensalidades de {year}</h2>
+        {members.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full whitespace-nowrap text-sm">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className="sticky left-0 bg-card py-1 pr-3">Nome</th>
+                  {MONTHS.map((month) => (
+                    <th key={month} className="px-2 py-1 text-right">
+                      {month.slice(0, 3)}
+                    </th>
+                  ))}
+                  <th className="px-2 py-1 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((member) => (
+                  <tr
+                    key={member.id}
+                    className={`border-b last:border-0 ${
+                      member.id == me?.memberId ? "font-semibold" : ""
+                    }`}
+                  >
+                    <td className="sticky left-0 bg-card py-1 pr-3">
+                      {member.name}
+                    </td>
+                    {member.fees.map((fee, i) => (
+                      <td key={i} className="px-2 py-1 text-right">
+                        {money(fee)}
+                      </td>
+                    ))}
+                    <td className="px-2 py-1 text-right">
+                      {BRL.format(member.total)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-secondary-foreground">
+            Nenhuma mensalidade neste ano.
+          </p>
+        )}
       </Card>
     </div>
   );

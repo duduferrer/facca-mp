@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { CalendarOffIcon, CoinsIcon, UsersIcon } from "lucide-react";
+import { Card } from "@/components/ui/card";
+
+const links = [
+  {
+    href: "/facca/manager/members",
+    label: "Membros",
+    description: "Cadastrar membros, período e conta do site de cada um",
+    icon: UsersIcon,
+  },
+  {
+    href: "/facca/manager/absences",
+    label: "Afastamentos",
+    description: "Aprovar os afastamentos registrados e lançar novos",
+    icon: CalendarOffIcon,
+  },
+  {
+    href: "/facca/manager/fees",
+    label: "Valor da mensalidade",
+    description: "Valor da mensalidade de cada mês do ano",
+    icon: CoinsIcon,
+  },
+];
+
+const FaccaManagerHome = () => (
+  <div className="mx-2 mt-4 lg:mx-auto lg:max-w-3xl">
+    <h1 className="mb-4 text-center text-lg font-bold">GERÊNCIA DA FACCA</h1>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {links.map((link) => (
+        <Link key={link.href} href={link.href}>
+          <Card className="h-full p-4 transition-colors hover:bg-secondary">
+            <div className="flex items-center gap-2 font-semibold">
+              <link.icon className="size-5" /> {link.label}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {link.description}
+            </p>
+          </Card>
+        </Link>
+      ))}
+    </div>
+  </div>
+);
+
+export default FaccaManagerHome;

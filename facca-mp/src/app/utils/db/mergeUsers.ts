@@ -64,6 +64,8 @@ export type MergeResult =
  * Junta a conta "other" na conta base:
  * - os logins Google da outra conta passam a entrar na conta base;
  * - compras, extrato e ausências vão para a conta base;
+ * - o membro da FACCA ligado à outra conta passa para a base (se a base
+ *   ainda não tiver um);
  * - o saldo da outra conta é somado ao da conta base;
  * - a conta base mantém nome, email, foto, tipo e se é membro;
  * - a outra conta é apagada.
@@ -104,6 +106,26 @@ export const mergeUsers = async (
       // Quem registrou cada operação também passa a ser a conta base
       await tx.$executeRaw`UPDATE "FinancialOperation" SET "transactionBy" = ${baseId} WHERE "transactionBy" = ${otherId}`;
       await tx.$executeRaw`UPDATE "FACCAOperation" SET "transactionBy" = ${baseId} WHERE "transactionBy" = ${otherId}`;
+      // Membro da FACCA: se só a outra conta estava ligada a um membro,
+      // ele passa para a conta base. Se as duas estavam, fica o da base.
+      const baseMember = await tx.faccaMember.findUnique({
+        where: { userId: baseId },
+      });
+      if (!baseMember) {
+        await tx.faccaMember.updateMany({
+          where: { userId: otherId },
+          data: { userId: baseId },
+        });
+      }
+      // Afastamentos e aprovações registrados pela outra conta
+      await tx.faccaAbsence.updateMany({
+        where: { createdById: otherId },
+        data: { createdById: baseId },
+      });
+      await tx.faccaAbsence.updateMany({
+        where: { reviewedById: otherId },
+        data: { reviewedById: baseId },
+      });
       await tx.user.update({
         where: { id: baseId },
         data: { balance: { increment: other.balance } },

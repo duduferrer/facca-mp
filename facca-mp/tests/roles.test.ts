@@ -49,6 +49,10 @@ describe("middleware", () => {
       "/mp/manager/import",
       "/mp/manager/merge",
       "/mp/manager/statements",
+      "/facca/manager",
+      "/facca/manager/members",
+      "/facca/manager/absences",
+      "/facca/manager/fees",
     ]) {
       expect(await visit(path, "USER")).toBe("/mp");
       expect(await visit(path, "ADMIN")).toBe("/mp");
@@ -58,5 +62,6 @@ describe("middleware", () => {
   it("MASTER abre as páginas de gerente", async () => {
     expect(await visit("/mp/manager", "MASTER")).toBe("ok");
     expect(await visit("/mp/manager/merge", "MASTER")).toBe("ok");
+    expect(await visit("/facca/manager/members", "MASTER")).toBe("ok");
   });
 });

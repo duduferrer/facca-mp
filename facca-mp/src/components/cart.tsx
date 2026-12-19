@@ -107,11 +107,7 @@ const Cart = () => {
       });
     } else {
       if (products.length > 0) {
-        const orderPlaced = await addOrderToDB(
-          products,
-          session.user.id,
-          discount,
-        );
+        const orderPlaced = await addOrderToDB(products, session.user.id);
         orderPlaced ? orderSuccess() : orderFail();
       } else {
         toast({

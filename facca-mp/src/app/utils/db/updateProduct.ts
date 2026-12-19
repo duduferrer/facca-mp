@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/prisma";
+import { getManager } from "@/lib/auth";
 
 export interface UpdateProduct {
   productId: string;
@@ -13,6 +14,8 @@ export interface UpdateProduct {
 }
 
 const updateProductDB = async (product: UpdateProduct) => {
+  const manager = await getManager();
+  if (!manager) return false;
   try {
     await db.product.update({
       where: {

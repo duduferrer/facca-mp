@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/prisma";
+import { getManager } from "@/lib/auth";
 import { FaccaOpType, UserOpType } from "@prisma/client";
 
 interface OperationProps {
@@ -21,6 +22,8 @@ export interface UserOperationProps extends OperationProps {
 type Props = UserOperationProps | FaccaOperationProps;
 
 const createFinancialOp = async (props: Props) => {
+  const manager = await getManager();
+  if (!manager) return false;
   //  USER - FinancialOperation
   if ("userId" in props)
     try {
@@ -30,7 +33,7 @@ const createFinancialOp = async (props: Props) => {
             type: props.type,
             value: props.value,
             observation: props.observation,
-            transactionBy: props.transactionBy,
+            transactionBy: manager.id,
             userID: props.userId,
           },
         }),
@@ -65,7 +68,7 @@ const createFinancialOp = async (props: Props) => {
           isMP: Boolean(props.isMP),
           value: props.value,
           observation: props.observation,
-          transactionBy: props.transactionBy,
+          transactionBy: manager.id,
         },
       });
       return true;

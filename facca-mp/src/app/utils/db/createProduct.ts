@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/prisma";
+import { getManager } from "@/lib/auth";
 
 export interface CreateProductI {
   name: string;
@@ -12,6 +13,8 @@ export interface CreateProductI {
 }
 
 const createProductDB = async (product: CreateProductI) => {
+  const manager = await getManager();
+  if (!manager) return false;
   console.log("entrou cpdb");
   const slug = product.name.replace(" ", "-");
   console.log(slug);

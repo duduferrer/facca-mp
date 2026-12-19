@@ -2,12 +2,37 @@
 import { CartProduct } from "@/app/providers/cartProvider";
 import { db } from "@/lib/prisma";
 import { Order } from "@prisma/client";
+import { getCurrentUser } from "@/lib/auth";
 
 export const addOrderToDB = async (
-  products: CartProduct[],
+  cartProducts: CartProduct[],
   userID: string,
-  discount: number
 ) => {
+  // Só o próprio usuário logado pode comprar na própria conta
+  const user = await getCurrentUser();
+  if (!user || user.id !== userID) return false;
+
+  // Itens zerados no carrinho são ignorados; o resto precisa ter
+  // quantidade inteira e positiva
+  const products = cartProducts.filter((product) => product.quantity !== 0);
+  if (
+    products.length === 0 ||
+    products.some(
+      (product) =>
+        !Number.isInteger(product.quantity) || product.quantity <= 0,
+    )
+  ) {
+    return false;
+  }
+
+  // O desconto é calculado no servidor, a partir do cadastro do usuário
+  const discountPercentage = Number(
+    process.env.NEXT_PUBLIC_DISCOUNT_PERCENTAGE,
+  );
+  const discount =
+    user.member && Number.isFinite(discountPercentage)
+      ? discountPercentage
+      : 0;
   try {
     const order: Order = await db.order.create({
       data: {
@@ -34,7 +59,7 @@ export const addOrderToDB = async (
               productID: product.id,
               price: dbProduct.sellPrice,
               quantity: product.quantity,
-              buyPrice: product.buyPrice,
+              buyPrice: dbProduct.buyPrice,
             },
           });
           totalPrice =

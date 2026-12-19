@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/prisma";
 import { devLoginAuthorize, isDevLoginEnabled } from "@/lib/devLogin";
@@ -13,7 +14,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const ON = { DEV_LOGIN_ENABLED: "true", DEV_LOGIN_PASSWORD: "segredo-teste" };
+// Senha gerada a cada execução, só para os testes
+const TEST_KEY = randomUUID();
+const ON = { DEV_LOGIN_ENABLED: "true", DEV_LOGIN_PASSWORD: TEST_KEY };
 
 describe("quando o login de teste liga", () => {
   it("nunca em produção, mesmo com a flag", () => {
@@ -48,12 +51,12 @@ describe("quando o login de teste liga", () => {
 describe("entrar com o login de teste", () => {
   it("entra como usuário comum ou como gerente", async () => {
     setEnv({ ...ON, VERCEL_ENV: "preview" });
-    const user = await devLoginAuthorize({ role: "usuario", password: "segredo-teste" });
-    const manager = await devLoginAuthorize({ role: "gerente", password: "segredo-teste" });
+    const user = await devLoginAuthorize({ role: "usuario", password: TEST_KEY });
+    const manager = await devLoginAuthorize({ role: "gerente", password: TEST_KEY });
     expect(user?.role).toBe("USER");
     expect(manager?.role).toBe("MASTER");
     // entrar de novo usa a mesma conta
-    const again = await devLoginAuthorize({ role: "gerente", password: "segredo-teste" });
+    const again = await devLoginAuthorize({ role: "gerente", password: TEST_KEY });
     expect(again?.id).toBe(manager?.id);
     expect(await db.user.count()).toBe(2);
   });
@@ -67,7 +70,7 @@ describe("entrar com o login de teste", () => {
 
   it("em produção não entra nem com a senha certa", async () => {
     setEnv({ ...ON, VERCEL_ENV: "production" });
-    expect(await devLoginAuthorize({ role: "gerente", password: "segredo-teste" })).toBeNull();
+    expect(await devLoginAuthorize({ role: "gerente", password: TEST_KEY })).toBeNull();
     expect(await db.user.count()).toBe(0);
   });
 });

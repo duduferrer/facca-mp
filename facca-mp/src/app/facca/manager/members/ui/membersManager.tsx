@@ -14,13 +14,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import {
+  applyMemberLinks,
   createFaccaMembers,
   deleteFaccaMember,
+  getMemberLinkSuggestions,
   getFaccaMembers,
   ManagedMember,
   updateFaccaMember,
 } from "@/app/utils/db/facca/members";
 import { getMergeUsers } from "@/app/utils/db/mergeUsers";
+import LinkSuggestionsCard from "@/components/linkSuggestionsCard";
 
 interface UserOption {
   id: string;
@@ -175,6 +178,34 @@ const MembersManager = () => {
 
   return (
     <div className="space-y-4 pb-8">
+      <LinkSuggestionsCard
+        title="Ligar membros às contas Google"
+        description="Liga cada membro sem conta à conta do site com o mesmo nome, quando só há uma opção."
+        load={async () => {
+          const r = await getMemberLinkSuggestions();
+          return r
+            ? {
+                rows: r.sure.map((s) => ({
+                  id: `${s.memberId}|${s.userId}`,
+                  left: s.memberName,
+                  right: `${s.userName ?? "Sem nome"}${s.userEmail ? ` (${s.userEmail})` : ""}`,
+                  reason: s.reason,
+                })),
+                unsure: r.unsure,
+                unmatched: r.unmatched,
+              }
+            : undefined;
+        }}
+        apply={(ids) =>
+          applyMemberLinks(
+            ids.map((id) => {
+              const [memberId, userId] = id.split("|");
+              return { memberId, userId };
+            }),
+          )
+        }
+        onDone={load}
+      />
       <Card className="p-4">
         <form onSubmit={handleCreate} className="space-y-2">
           <h2 className="font-semibold">Cadastrar membros</h2>

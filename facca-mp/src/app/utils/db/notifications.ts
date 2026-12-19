@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
+import { getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
 import {
   balanceEmail,
   emailConfigured,
@@ -22,7 +23,7 @@ export const savePushSubscription = async (sub: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const endpoint = String(sub?.endpoint ?? "");
   const p256dh = String(sub?.keys?.p256dh ?? "");
@@ -55,7 +56,7 @@ export interface NotificationPrefs {
 }
 
 export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const dbUser = await db.user.findUniqueOrThrow({
     where: { id: user.id },
@@ -92,7 +93,7 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
 
 /** Liga ou desliga um tipo de aviso. Os de aprovação são só para gerentes. */
 export const setMyNotificationPref = async (key: NotificationKey, on: boolean): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const isUserKey = (USER_KEYS as readonly string[]).includes(key);
   const isManagerKey = (MANAGER_KEYS as readonly string[]).includes(key);
@@ -106,7 +107,7 @@ export const setMyNotificationPref = async (key: NotificationKey, on: boolean): 
 
 /** Desliga as notificações push em todos os aparelhos da pessoa. */
 export const disableMyPush = async (): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   await db.pushSubscription.deleteMany({ where: { userId: user.id } });
   await db.user.update({ where: { id: user.id }, data: { notifyPush: false } });
@@ -237,7 +238,7 @@ export const notifyBalances = async (
 export const getMyPix = async (
   kind: "MP" | "FACCA",
 ): Promise<{ pix: string | null; debt: number } | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   if (kind == "FACCA") {
     const balance = (await allFaccaBalances()).find((m) => m.userId == user.id)?.balance ?? 0;

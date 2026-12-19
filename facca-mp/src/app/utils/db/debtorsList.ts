@@ -1,5 +1,5 @@
 "use server";
-import { getCurrentUser } from "@/lib/auth";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { roundMoney } from "@/lib/faccaFees";
 import { allFaccaBalances } from "./facca/balances";
@@ -20,7 +20,7 @@ export interface DebtorsLists {
  * Qualquer pessoa logada vê. Só nome e valor.
  */
 export const getDebtorsLists = async (): Promise<DebtorsLists | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const [facca, mpUsers] = await Promise.all([
     allFaccaBalances(),
@@ -49,7 +49,7 @@ export const getDebtorsLists = async (): Promise<DebtorsLists | null> => {
 
 /** Saldo da FACCA de quem está logado, ou null se não for membro. */
 export const getMyFaccaBalance = async (): Promise<number | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const balances = await allFaccaBalances();
   return balances.find((m) => m.userId == user.id)?.balance ?? null;

@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getManager } from "@/lib/auth";
 import { formatDay, parseDay, todayInBrazil } from "@/lib/faccaFees";
 import { ActionResult, cleanText } from "./shared";
 
@@ -48,7 +49,7 @@ const closePause = async (pauseId: string, beginDate: Date) => {
 
 /** O próprio membro informa que voltou. A mensalidade volta a contar hoje. */
 export const returnFromMyPause = async (): Promise<ActionResult> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const pause = await db.faccaPause.findFirst({
     where: { endDate: null, member: { userId: user.id } },

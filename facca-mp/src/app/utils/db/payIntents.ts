@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getManager } from "@/lib/auth";
 import { roundMoney } from "@/lib/faccaFees";
 import { allFaccaBalances } from "./facca/balances";
 
@@ -23,7 +24,7 @@ export interface PayTargets {
  * escolhida por quem está logado.
  */
 export const getPayTargets = async (kind: Kind): Promise<PayTargets | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user || (kind != "MP" && kind != "FACCA")) return null;
   const last = await db.payIntent.findFirst({
     where: { payerUserId: user.id, kind },
@@ -69,7 +70,7 @@ export const createPayIntent = async (
   value: number,
   includeOwn: boolean,
 ): Promise<{ ok: true; total: number } | { ok: false; error: string }> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const amount = roundMoney(Number(value));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 9999.99) {

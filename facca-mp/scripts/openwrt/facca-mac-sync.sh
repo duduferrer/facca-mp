@@ -55,6 +55,9 @@ fi
 cp "$TMP" "$DEST"
 log "mac.txt atualizado: $LINES MACs"
 
+# Roda o script da whitelist de dentro da pasta dele: assim um script que lê
+# "mac.txt" ou "../lib/functions.sh" pelo caminho relativo também funciona.
+cd "$(dirname "$WHITELIST_SCRIPT")" || exit 1
 if [ -x "$WHITELIST_SCRIPT" ]; then
   "$WHITELIST_SCRIPT" && log "whitelist atualizada" || log "o script $WHITELIST_SCRIPT deu erro"
 else

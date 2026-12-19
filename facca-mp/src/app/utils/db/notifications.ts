@@ -134,6 +134,8 @@ const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").repla
 export const notifyBalances = async (
   kind: "MP" | "FACCA",
   onlyDebtors: boolean,
+  /** Teste: manda só para essas pessoas (ignora "só quem deve"). */
+  onlyUserIds?: string[],
 ): Promise<
   | { ok: true; people: number; emails: number; pushes: number; warnings: string[] }
   | { ok: false; error: string }
@@ -153,7 +155,13 @@ export const notifyBalances = async (
       await db.user.findMany({ select: { id: true, balance: true } })
     ).map((u) => ({ userId: u.id, balance: Number(u.balance) }));
   }
-  if (onlyDebtors) people = people.filter((p) => p.balance < 0);
+  if (onlyUserIds) {
+    const chosen = new Set(onlyUserIds.map(String).slice(0, 50));
+    if (!chosen.size) return { ok: false, error: "Escolha pelo menos uma pessoa." };
+    people = people.filter((p) => chosen.has(p.userId));
+  } else if (onlyDebtors) {
+    people = people.filter((p) => p.balance < 0);
+  }
   if (!people.length) return { ok: true, people: 0, emails: 0, pushes: 0, warnings: [] };
 
   const users = await db.user.findMany({
@@ -242,6 +250,40 @@ export const notifyBalances = async (
     pushes: pushResult.sent,
     warnings,
   };
+};
+
+/** Pessoas que podem receber o aviso (para o teste com pessoas escolhidas). */
+export const getNotifyCandidates = async (
+  kind: "MP" | "FACCA",
+): Promise<{ id: string; name: string; balance: number; push: boolean }[] | undefined> => {
+  if (!(await getManager())) return undefined;
+  const betaOpen = await isBetaOpen();
+  const users = await db.user.findMany({
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      betaTester: true,
+      balance: true,
+      _count: { select: { pushSubscriptions: true } },
+    },
+    orderBy: { name: "asc" },
+  });
+  const facca =
+    kind == "FACCA"
+      ? new Map(
+          (await allFaccaBalances()).filter((m) => m.userId).map((m) => [m.userId!, m.balance]),
+        )
+      : null;
+  return users
+    .filter((u) => betaOpen || u.betaTester || roleHierarchy[u.role] >= roleHierarchy[MANAGER_ROLE])
+    .filter((u) => !facca || facca.has(u.id))
+    .map((u) => ({
+      id: u.id,
+      name: u.name ?? "",
+      balance: facca ? facca.get(u.id)! : Number(u.balance),
+      push: u._count.pushSubscriptions > 0,
+    }));
 };
 
 /** Pix de quem está logado para a página aberta pela notificação. */

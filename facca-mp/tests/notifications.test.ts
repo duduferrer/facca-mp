@@ -11,6 +11,7 @@ import { createUser } from "./factories";
 import {
   getMyNotificationPrefs,
   getMyPix,
+  getNotifyCandidates,
   notifyBalances,
   savePushSubscription,
   disableMyPush,
@@ -176,5 +177,27 @@ describe("avisar todos", () => {
     expect(await getMyPix("MP")).toMatchObject({ debt: 7 });
     await db.user.update({ where: { id: ana.id }, data: { balance: 2 } });
     expect(await getMyPix("MP")).toEqual({ pix: null, debt: 0 });
+  });
+});
+
+describe("teste de cobrança para pessoas escolhidas", () => {
+  it("manda só para quem foi escolhido, devendo ou não", async () => {
+    const boss = await createUser({ name: "Gerente", role: "MASTER", email: "g@x.com", balance: 0 });
+    const ana = await createUser({ name: "Ana", email: "ana@x.com", balance: -2 });
+    await createUser({ name: "Bia", email: "bia@x.com", balance: -3 });
+    loginAs(boss.id);
+    const candidates = await getNotifyCandidates("MP");
+    expect(candidates?.map((c) => c.name)).toEqual(["Ana", "Bia", "Gerente"]);
+
+    expect(await notifyBalances("MP", true, [ana.id, boss.id])).toMatchObject({
+      ok: true,
+      people: 2,
+      emails: 2,
+    });
+    expect(sentEmails().map((e) => e.to).sort()).toEqual(["ana@x.com", "g@x.com"]);
+    expect(await notifyBalances("MP", true, [])).toMatchObject({ ok: false });
+
+    loginAs(ana.id);
+    expect(await getNotifyCandidates("MP")).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { ActionResult, cleanText, parseMonth } from "./shared";
+import { LinkSuggestion, suggestMemberLinks } from "@/lib/memberLinking";
 
 export interface ManagedMember {
   id: string;
@@ -113,4 +114,56 @@ export const deleteFaccaMember = async (id: string): Promise<ActionResult> => {
   if (!manager) return { ok: false, error: "Sem permissão." };
   const { count } = await db.faccaMember.deleteMany({ where: { id } });
   return count ? { ok: true } : { ok: false, error: "Membro não encontrado." };
+};
+
+/**
+ * Ligações sugeridas entre membros sem conta e contas sem membro, só quando
+ * o casamento é único (ver memberLinking.ts). Só gerentes.
+ */
+export const getMemberLinkSuggestions = async (): Promise<
+  { sure: LinkSuggestion[]; unsure: string[]; unmatched: string[] } | undefined
+> => {
+  if (!(await getManager())) return undefined;
+  const [members, users] = await Promise.all([
+    db.faccaMember.findMany({ where: { userId: null }, select: { id: true, name: true } }),
+    db.user.findMany({
+      where: { faccaMember: null },
+      select: { id: true, name: true, email: true },
+    }),
+  ]);
+  const result = suggestMemberLinks(members, users);
+  result.unsure.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  result.unmatched.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  result.sure.sort((a, b) => a.memberName.localeCompare(b.memberName, "pt-BR"));
+  return result;
+};
+
+/**
+ * Liga os pares escolhidos. Pula o par se o membro já tiver conta ou a conta
+ * já tiver membro (alguém pode ter ligado antes). Só gerentes.
+ */
+export const applyMemberLinks = async (
+  pairs: { memberId: string; userId: string }[],
+): Promise<{ ok: true; linked: number; skipped: number } | { ok: false; error: string }> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  if (!Array.isArray(pairs) || !pairs.length) return { ok: false, error: "Nada para ligar." };
+  if (pairs.length > 300) return { ok: false, error: "Muitas ligações de uma vez." };
+  let linked = 0;
+  let skipped = 0;
+  for (const pair of pairs) {
+    const memberId = String(pair?.memberId ?? "");
+    const userId = String(pair?.userId ?? "");
+    const [member, user, taken] = await Promise.all([
+      db.faccaMember.findUnique({ where: { id: memberId } }),
+      db.user.findUnique({ where: { id: userId }, select: { id: true } }),
+      db.faccaMember.findUnique({ where: { userId } }),
+    ]);
+    if (!member || member.userId || !user || taken) {
+      skipped++;
+      continue;
+    }
+    await db.faccaMember.update({ where: { id: memberId }, data: { userId } });
+    linked++;
+  }
+  return { ok: true, linked, skipped };
 };

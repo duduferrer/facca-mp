@@ -28,6 +28,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
+import { getOpenPayIntents, OpenIntent } from "@/app/utils/db/payIntents";
+import { matchIntents } from "@/lib/matchIntents";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import {
   buildRows,
@@ -49,12 +51,26 @@ const StatementImporter = () => {
   const [imported, setImported] = useState<Record<string, string>>({});
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [isLoading, setLoading] = useState(false);
+  // "Pagar para alguém" em aberto, e quais o gerente não quer aplicar
+  const [intents, setIntents] = useState<OpenIntent[]>([]);
+  const [skipIntent, setSkipIntent] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     getStatementUsers().then(setUsers);
+    getOpenPayIntents("MP").then((list) => setIntents(list ?? []));
   }, []);
 
   const rows = useMemo(() => buildRows(cells, columns), [cells, columns]);
+  const intentFor = useMemo(
+    () =>
+      matchIntents(
+        rows
+          .filter((row) => row.value > 0 && !(row.key in imported))
+          .map((row) => ({ key: row.key, payerId: selections[row.key], value: row.value })),
+        intents.map((i) => ({ ...i, payerId: i.payerUserId })),
+      ),
+    [rows, selections, intents, imported],
+  );
   const columnCount = Math.max(0, ...cells.map((row) => row.length));
   const sample = cells[0] ?? [];
 
@@ -108,6 +124,8 @@ const StatementImporter = () => {
         key: row.key,
         userId: selections[row.key],
         value: row.value,
+        intentId:
+          intentFor[row.key] && !skipIntent[row.key] ? intentFor[row.key].id : undefined,
       })),
     );
     setLoading(false);
@@ -121,6 +139,7 @@ const StatementImporter = () => {
     });
     const status = await getStatementStatus(rows.map((row) => row.key));
     if (status) setImported(status.imported);
+    getOpenPayIntents("MP").then((list) => setIntents(list ?? []));
   };
 
   const columnSelect = (
@@ -267,6 +286,21 @@ const StatementImporter = () => {
                             </option>
                           ))}
                         </select>
+                      )}
+                      {!done && intentFor[row.key] ? (
+                        <label className="mt-1 flex items-center gap-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={!skipIntent[row.key]}
+                            onChange={(e) =>
+                              setSkipIntent({ ...skipIntent, [row.key]: !e.target.checked })
+                            }
+                          />
+                          {BRL.format(intentFor[row.key].value)} vai para{" "}
+                          {intentFor[row.key].targetName} (pagou para alguém)
+                        </label>
+                      ) : (
+                        <></>
                       )}
                     </TableCell>
                   </TableRow>

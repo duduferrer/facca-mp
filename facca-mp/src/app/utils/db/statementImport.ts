@@ -1,6 +1,7 @@
 "use server";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
+import { applyPayIntent } from "./payIntentsApply";
 
 // Toda linha de extrato lançada fica marcada com este prefixo na observação
 // da operação. É assim que o site sabe o que já foi lançado (para não
@@ -84,6 +85,8 @@ export interface StatementPayment {
   key: string;
   userId: string;
   value: number;
+  // "Pagar para alguém": parte do valor vai para outra pessoa
+  intentId?: string;
 }
 
 export interface ImportResult {
@@ -119,8 +122,8 @@ export const importStatementPayments = async (
         result.skipped++;
         continue;
       }
-      await db.$transaction([
-        db.financialOperation.create({
+      await db.$transaction(async (tx) => {
+        await tx.financialOperation.create({
           data: {
             type: "REFUND",
             value,
@@ -128,12 +131,15 @@ export const importStatementPayments = async (
             transactionBy: manager.id,
             userID: payment.userId,
           },
-        }),
-        db.user.update({
+        });
+        await tx.user.update({
           where: { id: payment.userId },
           data: { balance: { increment: value } },
-        }),
-      ]);
+        });
+        if (payment.intentId) {
+          await applyPayIntent(tx, String(payment.intentId), { userId: payment.userId }, manager.id);
+        }
+      });
       result.imported++;
     } catch (e) {
       console.error("Nao foi possivel lancar o pagamento " + e);

@@ -5,6 +5,7 @@ import { nameKey } from "@/lib/faccaSheet";
 import { parseDay, roundMoney } from "@/lib/faccaFees";
 import { StatementEntry } from "@/lib/nubankStatement";
 import { ActionResult, cleanText } from "./shared";
+import { applyPayIntent } from "../payIntentsApply";
 
 export interface StatementPreview extends StatementEntry {
   imported: string | null; // nome do membro, se já foi lançado
@@ -52,7 +53,7 @@ export const previewFaccaStatement = async (
  * o nome de quem pagou para as próximas vezes. Só gerentes.
  */
 export const importFaccaPayments = async (
-  rows: (StatementEntry & { memberId: string })[],
+  rows: (StatementEntry & { memberId: string; intentId?: string })[],
 ): Promise<{ ok: true; created: number; skipped: number } | { ok: false; error: string }> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
@@ -69,6 +70,7 @@ export const importFaccaPayments = async (
     externalId: string;
     payerName: string | null;
     description: string | null;
+    intentId: string | null;
   }[] = [];
   for (const row of rows) {
     const date = parseDay(String(row?.date ?? ""));
@@ -87,6 +89,7 @@ export const importFaccaPayments = async (
       externalId,
       payerName: cleanText(row.payerName, 120),
       description: cleanText(row.description, 300),
+      intentId: row.intentId ? String(row.intentId) : null,
     });
   }
 
@@ -108,7 +111,11 @@ export const importFaccaPayments = async (
           continue;
         }
         existing.add(row.externalId);
-        await tx.faccaPayment.create({ data: { ...row, createdById: manager.id } });
+        const { intentId, ...payment } = row;
+        await tx.faccaPayment.create({ data: { ...payment, createdById: manager.id } });
+        if (intentId) {
+          await applyPayIntent(tx, intentId, { memberId: row.memberId }, manager.id);
+        }
         created++;
         if (row.payerName) {
           const key = nameKey(row.payerName);

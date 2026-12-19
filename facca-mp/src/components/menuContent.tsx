@@ -25,6 +25,7 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { CartContext } from "@/app/providers/cartProvider";
 import Link from "next/link";
 import PaymentQrCode from "./ui/paymentQrCode";
+import PayForSomeone from "./payForSomeone";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
 import { getMyFaccaBalance } from "@/app/utils/db/debtorsList";
@@ -213,6 +214,7 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
+            {paymentVisible ? <PayForSomeone kind="MP" userId={userId} /> : <></>}
             <Button
               className="w-full mb-2"
               variant={"outline"}
@@ -236,6 +238,7 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
+            {faccaPaymentVisible ? <PayForSomeone kind="FACCA" userId={userId} /> : <></>}
             <SheetClose asChild>
               <Link href={"/facca/transferir"}>
                 <Button className="w-full mb-2" variant={"outline"}>

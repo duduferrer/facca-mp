@@ -17,7 +17,9 @@ describe("link assinado do Pix", () => {
       JSON.stringify({ ...JSON.parse(Buffer.from(payload, "base64url").toString()), a: 1 }),
     ).toString("base64url");
     expect(readPixLink(`${other}.${signature}`)).toBeNull();
-    expect(readPixLink(`${payload}.x${signature.slice(1)}`)).toBeNull();
+    // Troca o 1º caractere da assinatura por outro (se já fosse "x", trocar por "x" não mudaria nada)
+    const flipped = (signature[0] == "x" ? "y" : "x") + signature.slice(1);
+    expect(readPixLink(`${payload}.${flipped}`)).toBeNull();
     expect(readPixLink("lixo")).toBeNull();
     expect(readPixLink(undefined)).toBeNull();
     vi.stubEnv("PIX_LINK_SECRET", "outro");

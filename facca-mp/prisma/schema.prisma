@@ -191,6 +191,7 @@ model FaccaMember {
   user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt   DateTime       @default(now())
   absences    FaccaAbsence[]
+  opening     FaccaOpening?
 }
 
 // Afastamento (férias, licença etc.). Desconta da mensalidade os dias
@@ -218,4 +219,15 @@ model FaccaMonthlyFee {
   value Decimal @db.Decimal(8, 2)
 
   @@id([year, month])
+}
+
+// Saldo inicial do membro: o saldo final da planilha do ano anterior.
+// As mensalidades contam a partir de "year".
+model FaccaOpening {
+  memberId    String      @id
+  member      FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  year        Int
+  value       Decimal     @db.Decimal(8, 2)
+  createdById String
+  createdAt   DateTime    @default(now())
 }

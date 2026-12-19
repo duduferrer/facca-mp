@@ -74,3 +74,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/deploym
   gerente aprova; a tela do membro não mostra essa situação.
 - Gerência em `/facca/manager`: membros (período e conta do site),
   afastamentos e valor da mensalidade de cada mês (padrão R$ 50).
+- Saldo inicial: no fim do ano, o gerente envia a planilha em .xlsx em
+  `/facca/manager/opening`; o saldo final (coluna SALDO da aba
+  MENSALIDADES) vira o saldo inicial do ano seguinte. A planilha é lida
+  no navegador e não vai para o repositório.

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarOffIcon, CoinsIcon, UsersIcon } from "lucide-react";
+import { CalendarOffIcon, CoinsIcon, FileSpreadsheetIcon, UsersIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 const links = [
@@ -20,6 +20,12 @@ const links = [
     label: "Valor da mensalidade",
     description: "Valor da mensalidade de cada mês do ano",
     icon: CoinsIcon,
+  },
+  {
+    href: "/facca/manager/opening",
+    label: "Saldo inicial do ano",
+    description: "Traz o saldo final da planilha do ano anterior",
+    icon: FileSpreadsheetIcon,
   },
 ];
 

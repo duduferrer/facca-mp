@@ -159,3 +159,39 @@ export const todayInBrazil = (now = new Date()) => {
   const [year, month, day] = parts.split("-").map(Number);
   return { year, month, day };
 };
+
+/**
+ * Saldo do membro até hoje: saldo inicial + pagamentos − mensalidades.
+ * As mensalidades contam a partir do ano do saldo inicial (ou do ano em
+ * que a pessoa entrou, se não houver saldo inicial). Negativo = deve.
+ */
+export const memberBalance = ({
+  member,
+  absences,
+  feesByYear,
+  opening,
+  payments = 0,
+  today,
+}: {
+  member: MemberPeriod;
+  absences: DateRange[];
+  feesByYear: Record<number, Record<number, number>>;
+  opening: { year: number; value: number } | null;
+  payments?: number;
+  today: YearMonth;
+}) => {
+  const startYear = opening?.year ?? member.activeFrom.getUTCFullYear();
+  let fees = 0;
+  for (let year = startYear; year <= today.year; year++) {
+    fees += sumFees(
+      memberYearFees({
+        member,
+        absences,
+        fees: feesByYear[year] ?? {},
+        year,
+        today,
+      }),
+    );
+  }
+  return roundMoney((opening?.value ?? 0) + payments - fees);
+};

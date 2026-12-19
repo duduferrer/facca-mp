@@ -97,6 +97,25 @@ const FaccaPage = async ({
                 </tr>
               </tbody>
             </table>
+            <h2 className="mb-2 mt-4 font-semibold">Seus pagamentos em {year}</h2>
+            {me.payments.length ? (
+              <table className="w-full text-sm">
+                <tbody>
+                  {me.payments.map((payment) => (
+                    <tr key={payment.id} className="border-b last:border-0">
+                      <td className="py-1">
+                        {payment.date.split("-").reverse().join("/")}
+                      </td>
+                      <td className="py-1 text-right">{BRL.format(payment.value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-secondary-foreground">
+                Nenhum pagamento lançado neste ano.
+              </p>
+            )}
           </Card>
           <MyAbsences absences={me.absences} />
         </div>

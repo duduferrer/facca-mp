@@ -78,3 +78,8 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/deploym
   `/facca/manager/opening`; o saldo final (coluna SALDO da aba
   MENSALIDADES) vira o saldo inicial do ano seguinte. A planilha é lida
   no navegador e não vai para o repositório.
+- Pagamentos: em `/facca/manager/payments` o gerente envia o extrato da
+  conta do Nubank em CSV. O nome de quem pagou é o trecho depois do
+  primeiro "-" da descrição (como no facca_script). O site lembra qual
+  membro corresponde a cada nome e não lança a mesma transação duas vezes
+  (pelo Identificador do Nubank).

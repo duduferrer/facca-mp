@@ -59,6 +59,17 @@ export const returnFromMyPause = async (): Promise<ActionResult> => {
   return { ok: true };
 };
 
+/** Afastamento longo em aberto de quem está logado (para o aviso com "Voltei"). */
+export const getMyOpenPause = async (): Promise<{ since: string } | null> => {
+  const user = await getBetaUser();
+  if (!user) return null;
+  const pause = await db.faccaPause.findFirst({
+    where: { endDate: null, member: { userId: user.id } },
+    orderBy: { beginDate: "desc" },
+  });
+  return pause ? { since: pause.beginDate.toISOString().slice(0, 10) } : null;
+};
+
 /** Gerente encerra o afastamento de um membro. */
 export const endFaccaPause = async (pauseId: string): Promise<ActionResult> => {
   const manager = await getManager();

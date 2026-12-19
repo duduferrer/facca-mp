@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { returnFromMyPause } from "@/app/utils/db/facca/pauses";
 
-const ReturnButton = () => {
+const ReturnButton = ({ onDone }: { onDone?: () => void }) => {
   const router = useRouter();
   const [isLoading, setLoading] = useState(false);
   const handleClick = async () => {
@@ -18,6 +18,7 @@ const ReturnButton = () => {
       return;
     }
     toast({ title: "Bem-vindo de volta!", description: "A mensalidade volta a contar hoje." });
+    onDone?.();
     router.refresh();
   };
   return (

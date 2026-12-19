@@ -1,6 +1,6 @@
 "use server";
 
-import { ProductsDeleted } from "@/app/manager/purchases/ui/table";
+import { ProductsDeleted } from "@/app/mp/manager/purchases/ui/table";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 

@@ -20,7 +20,7 @@ const DevLoginForm = () => {
     });
     setLoading(false);
     if (result?.ok) {
-      window.location.href = "/";
+      window.location.href = "/mp";
     } else {
       toast({ variant: "destructive", title: "Senha errada ou login de teste desligado." });
     }

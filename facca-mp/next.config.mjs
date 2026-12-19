@@ -1,6 +1,18 @@
 import {withSentryConfig} from "@sentry/nextjs";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // O site atual (marketplace) mora em /mp. Os endereços antigos continuam
+  // funcionando e levam para os novos.
+  async redirects() {
+    return [
+      { source: "/", destination: "/mp", permanent: false },
+      { source: "/category/:slug", destination: "/mp/category/:slug", permanent: false },
+      { source: "/purchases", destination: "/mp/purchases", permanent: false },
+      { source: "/profile", destination: "/mp/profile", permanent: false },
+      { source: "/manager", destination: "/mp/manager", permanent: false },
+      { source: "/manager/:path*", destination: "/mp/manager/:path*", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [
       {

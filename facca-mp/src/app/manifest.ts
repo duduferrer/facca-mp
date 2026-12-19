@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "FACCA APP-BH",
     short_name: "FACCA",
     description: "Marketplace do FACCA",
-    start_url: "/",
+    start_url: "/mp",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

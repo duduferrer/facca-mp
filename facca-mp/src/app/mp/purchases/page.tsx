@@ -4,7 +4,7 @@ import { DatePickerWithRange } from "./ui/dateRangePicker";
 import { DateRange } from "react-day-picker";
 import { subDays } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { getOrders } from "../utils/db/getTransaction";
+import { getOrders } from "@/app/utils/db/getTransaction";
 import { useSession } from "next-auth/react";
 import { OrdersTable, TableOrder } from "./ui/table";
 

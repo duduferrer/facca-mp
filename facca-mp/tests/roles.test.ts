@@ -28,35 +28,35 @@ describe("canManage", () => {
 
 describe("middleware", () => {
   it("sem login, manda para a página inicial", async () => {
-    expect(await visit("/manager", null)).toBe("/");
-    expect(await visit("/profile", null)).toBe("/");
-    expect(await visit("/purchases", null)).toBe("/");
+    expect(await visit("/mp/manager", null)).toBe("/mp");
+    expect(await visit("/mp/profile", null)).toBe("/mp");
+    expect(await visit("/mp/purchases", null)).toBe("/mp");
   });
 
   it("usuário logado abre perfil e compras", async () => {
-    expect(await visit("/profile", "USER")).toBe("ok");
-    expect(await visit("/purchases", "USER")).toBe("ok");
+    expect(await visit("/mp/profile", "USER")).toBe("ok");
+    expect(await visit("/mp/purchases", "USER")).toBe("ok");
   });
 
   it("USER e ADMIN não abrem as páginas de gerente", async () => {
     for (const path of [
-      "/manager",
-      "/manager/users",
-      "/manager/products",
-      "/manager/purchases",
-      "/manager/balance",
-      "/manager/debts",
-      "/manager/import",
-      "/manager/merge",
-      "/manager/statements",
+      "/mp/manager",
+      "/mp/manager/users",
+      "/mp/manager/products",
+      "/mp/manager/purchases",
+      "/mp/manager/balance",
+      "/mp/manager/debts",
+      "/mp/manager/import",
+      "/mp/manager/merge",
+      "/mp/manager/statements",
     ]) {
-      expect(await visit(path, "USER")).toBe("/");
-      expect(await visit(path, "ADMIN")).toBe("/");
+      expect(await visit(path, "USER")).toBe("/mp");
+      expect(await visit(path, "ADMIN")).toBe("/mp");
     }
   });
 
   it("MASTER abre as páginas de gerente", async () => {
-    expect(await visit("/manager", "MASTER")).toBe("ok");
-    expect(await visit("/manager/merge", "MASTER")).toBe("ok");
+    expect(await visit("/mp/manager", "MASTER")).toBe("ok");
+    expect(await visit("/mp/manager/merge", "MASTER")).toBe("ok");
   });
 });

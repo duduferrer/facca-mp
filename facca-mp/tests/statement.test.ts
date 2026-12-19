@@ -8,7 +8,7 @@ import {
   guessUser,
   parseCsv,
   parseValue,
-} from "@/app/manager/import/ui/parseStatement";
+} from "@/app/mp/manager/import/ui/parseStatement";
 import {
   getStatementStatus,
   importStatementPayments,

@@ -1,6 +1,6 @@
 "use client";
 
-import Products from "../../components/productsList";
+import Products from "@/components/productsList";
 import SearchBar from "@/components/searchBar";
 import { useEffect, useRef, useState } from "react";
 import { Product } from "@prisma/client";

@@ -12,49 +12,49 @@ import {
 // Atalhos do menu de gerente, usados no menu lateral e na página /manager
 export const managerLinks = [
   {
-    href: "/manager/debts",
+    href: "/mp/manager/debts",
     label: "Quem deve",
     description: "Lista de quem está com saldo negativo",
     icon: HandCoinsIcon,
   },
   {
-    href: "/manager/import",
+    href: "/mp/manager/import",
     label: "Importar extrato",
     description: "Lança os pagamentos do extrato no saldo de cada um",
     icon: FileUpIcon,
   },
   {
-    href: "/manager/statements",
+    href: "/mp/manager/statements",
     label: "Extrato de usuário",
     description: "Últimos créditos e débitos de saldo de um usuário",
     icon: ScrollTextIcon,
   },
   {
-    href: "/manager/balance",
+    href: "/mp/manager/balance",
     label: "Saldo",
     description: "Adicionar ou remover saldo de usuários e do FACCA",
     icon: CircleDollarSignIcon,
   },
   {
-    href: "/manager/purchases",
+    href: "/mp/manager/purchases",
     label: "Compras",
     description: "Ver e apagar compras de um usuário",
     icon: ReceiptTextIcon,
   },
   {
-    href: "/manager/products",
+    href: "/mp/manager/products",
     label: "Produtos",
     description: "Cadastrar e editar produtos e estoque",
     icon: PackageIcon,
   },
   {
-    href: "/manager/users",
+    href: "/mp/manager/users",
     label: "Usuários",
     description: "Editar nome, foto, tipo e se é membro",
     icon: UsersIcon,
   },
   {
-    href: "/manager/merge",
+    href: "/mp/manager/merge",
     label: "Juntar contas",
     description: "Junta contas Google da mesma pessoa numa conta base",
     icon: ArrowRightLeftIcon,

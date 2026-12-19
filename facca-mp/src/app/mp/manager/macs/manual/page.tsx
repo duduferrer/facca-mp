@@ -161,6 +161,98 @@ uci show wireless | grep macfilter`}</CommandBlock>
           rode de novo: <Code>rm /root/mac.txt; /root/facca-mac-sync.sh</Code>.
         </li>
         <li>
+          <Code>HTTP error 401</Code>: o site não aceitou o token. Compare o fim do arquivo (
+          <Code>tail -c 5 /root/.facca_token</Code>) com o <Code>token …XXXX</Code> do roteador no
+          quadro Roteadores de facca.app.br. Um token gerado numa prévia de teste do site não vale
+          no site de verdade. Se não bater, gere um Novo token em facca.app.br e rode o comando que
+          aparece. Se bater, o log da Vercel diz o motivo (procure por routers/mac).
+        </li>
+        <li>
+          <Code>bad address</Code> no ping ou <Code>Operation not permitted</Code> no wget: falta
+          DNS. Rode de novo as linhas do <Code>dns</Code> e do <Code>gateway</Code> acima.
+        </li>
+        <li>
+          Erro de SSL no wget: instale o suporte a HTTPS com{" "}
+          <Code>opkg update &amp;&amp; opkg install libustream-mbedtls ca-bundle</Code> (num OpenWrt
+          que usa apk: <Code>apk update &amp;&amp; apk add libustream-mbedtls ca-bundle</Code>
+          ).
+        </li>
+      </ul>
+    </Step>
+
+    <Step n={3} title="Criar o Wi-Fi e achar o nome das redes">
+      <p>
+        Crie e ligue as redes Wi-Fi em Rede &gt; Wireless (nome, senha). Depois veja como cada rede
+        se chama no uci: é o nome entre <Code>wireless.</Code> e <Code>=wifi-iface</Code>, por
+        exemplo <Code>default_radio0</Code> ou <Code>wifinet3</Code>.
+      </p>
+      <CommandBlock>{`uci show wireless | grep -E "=wifi-iface|\\.ssid="`}</CommandBlock>
+    </Step>
+
+    <Step n={4} title="Script da whitelist">
+      <p>
+        Este script liga o filtro de MAC nas redes escolhidas e libera só os MACs do{" "}
+        <Code>/root/mac.txt</Code>. Baixe o modelo e troque <Code>REDES=</Code> pelos nomes do passo
+        3 (separados por espaço). Se o roteador já tem o seu <Code>/root/script</Code>, pode
+        mantê-lo.
+      </p>
+      <CommandBlock>{`wget -O /root/script ${SITE}/roteador/facca-whitelist.sh
+chmod +x /root/script
+vi /root/script`}</CommandBlock>
+      <p>
+        Cuidado: com a whitelist ligada, só os MACs aprovados entram no Wi-Fi. O cabo continua
+        funcionando para qualquer aparelho, então mantenha um jeito de entrar por cabo.
+      </p>
+    </Step>
+
+    <Step n={5} title="Token do roteador">
+      <p>
+        Em{" "}
+        <Link href="/mp/manager/macs" className="underline">
+          Endereços MAC
+        </Link>
+        , no quadro Roteadores, digite o nome do roteador e toque em Adicionar. O site mostra uma
+        vez só o comando que salva o token em <Code>/root/.facca_token</Code>: copie e rode no
+        roteador. Perdeu o token? Toque em Novo token.
+      </p>
+    </Step>
+
+    <Step n={6} title="Script que busca o mac.txt">
+      <p>
+        Ele busca a lista no site com o token e, quando a lista muda, troca o{" "}
+        <Code>/root/mac.txt</Code> e roda o <Code>/root/script</Code>. Baixe e teste:
+      </p>
+      <CommandBlock>{`wget -O /root/facca-mac-sync.sh ${SITE}/roteador/facca-mac-sync.sh
+chmod +x /root/facca-mac-sync.sh
+/root/facca-mac-sync.sh
+logread -e facca-mac | tail -5
+uci show wireless | grep macfilter`}</CommandBlock>
+      <p>
+        Na primeira vez o log mostra <Code>mac.txt atualizado</Code> e{" "}
+        <Code>whitelist atualizada</Code>, e cada rede do passo 3 aparece com{" "}
+        <Code>macfilter=&apos;allow&apos;</Code>. Se o script da whitelist tem outro nome, troque{" "}
+        <Code>WHITELIST_SCRIPT=</Code> no começo do <Code>facca-mac-sync.sh</Code>.
+      </p>
+    </Step>
+
+    <Step n={7} title="Agendar a cada 5 minutos">
+      <CommandBlock>{`echo '*/5 * * * * /root/facca-mac-sync.sh' >> /etc/crontabs/root
+/etc/init.d/cron enable
+/etc/init.d/cron restart`}</CommandBlock>
+      <p>
+        Rode só uma vez: cada repetição acrescenta outra linha. Confira com{" "}
+        <Code>cat /etc/crontabs/root</Code>. Em alguns minutos o quadro Roteadores mostra a hora da
+        última busca.
+      </p>
+    </Step>
+
+    <Step n={8} title="Se algo não funcionar">
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          Sem nada novo no log: é normal quando a lista não mudou. Para forçar, apague a cópia e
+          rode de novo: <Code>rm /root/mac.txt; /root/facca-mac-sync.sh</Code>.
+        </li>
+        <li>
           <Code>token-desconhecido</Code> (erro 401): o token do roteador não é o que está salvo no
           site. Compare o fim do arquivo (<Code>tail -c 5 /root/.facca_token</Code>) com o{" "}
           <Code>token …XXXX</Code> do roteador no quadro Roteadores de facca.app.br. Um token gerado

@@ -2,6 +2,8 @@
 import {
   CircleDollarSignIcon,
   CircleUserRound,
+  HandCoinsIcon,
+  LandmarkIcon,
   LogInIcon,
   LogOutIcon,
   MoonIcon,
@@ -20,11 +22,13 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { CartContext } from "@/app/providers/cartProvider";
 import Link from "next/link";
 import PaymentQrCode from "./ui/paymentQrCode";
+import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
 
 const MenuContent = () => {
   const { setProducts, products } = useContext(CartContext);
   const [paymentVisible, setPaymentVisible] = useState(false);
+  const [faccaPaymentVisible, setFaccaPaymentVisible] = useState(false);
   const [amount, setAmount] = useState("");
   const [userId, setUserId] = useState("");
   const handleLoginClick = async () => {
@@ -36,6 +40,9 @@ const MenuContent = () => {
   };
   const handlePaymentClick = () => {
     setPaymentVisible(!paymentVisible);
+  };
+  const handleFaccaPaymentClick = () => {
+    setFaccaPaymentVisible(!faccaPaymentVisible);
   };
   const { status, data } = useSession();
   const { setTheme, theme } = useTheme();
@@ -115,14 +122,14 @@ const MenuContent = () => {
         ) : (
           <div>
             <SheetClose asChild>
-              <Link href={"/purchases"}>
+              <Link href={"/mp/purchases"}>
                 <Button className="w-full mb-2" variant={"outline"}>
                   <ShoppingBagIcon className="mr-2" /> Compras
                 </Button>
               </Link>
             </SheetClose>
             <SheetClose asChild>
-              <Link href={"/profile"}>
+              <Link href={"/mp/profile"}>
                 <Button className="w-full mb-2" variant={"outline"}>
                   <CircleUserRound className="mr-2" /> Perfil
                 </Button>
@@ -130,7 +137,7 @@ const MenuContent = () => {
             </SheetClose>
             {canManage(data?.user.role) ? (
               <SheetClose asChild>
-                <Link href={"/manager"}>
+                <Link href={"/mp/manager"}>
                   <Button className="w-full mb-2" variant={"outline"}>
                     <ShieldCheckIcon className="mr-2" /> Gerência
                   </Button>
@@ -139,6 +146,13 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
+            <SheetClose asChild>
+              <Link href={"/facca"}>
+                <Button className="w-full mb-2" variant={"outline"}>
+                  <LandmarkIcon className="mr-2" /> FACCA
+                </Button>
+              </Link>
+            </SheetClose>
             <SheetClose asChild>
               <Link
                 href={
@@ -156,10 +170,31 @@ const MenuContent = () => {
               variant={"outline"}
               onClick={handlePaymentClick}
             >
-              <CircleDollarSignIcon className="mr-2" /> Pagamento
+              <CircleDollarSignIcon className="mr-2" /> Pagar marketplace
             </Button>
             {paymentVisible ? (
-              <PaymentQrCode amount={amount} transactionId={userId} />
+              <PaymentQrCode
+                // Saldo negativo = valor a pagar
+                pix={Number(amount) < 0 ? generatePixMP(amount, userId) : null}
+                title={`Pix do marketplace: ${BRL.format(Math.abs(Number(amount)))}`}
+                emptyMessage="Não há valores pendentes no marketplace"
+              />
+            ) : (
+              <></>
+            )}
+            <Button
+              className="w-full mb-2"
+              variant={"outline"}
+              onClick={handleFaccaPaymentClick}
+            >
+              <HandCoinsIcon className="mr-2" /> Pagar FACCA
+            </Button>
+            {faccaPaymentVisible ? (
+              <PaymentQrCode
+                pix={generatePixFacca()}
+                title="Pix da FACCA (digite o valor no app do banco)"
+                emptyMessage="Pix da FACCA não configurado"
+              />
             ) : (
               <></>
             )}

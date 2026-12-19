@@ -1,5 +1,5 @@
 "use server";
-import { TableOrder } from "@/app/manager/purchases/ui/table";
+import { TableOrder } from "@/app/mp/manager/purchases/ui/table";
 import { db } from "@/lib/prisma";
 import { canManage, getCurrentUser } from "@/lib/auth";
 import { DateRange } from "react-day-picker";

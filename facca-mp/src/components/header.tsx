@@ -28,7 +28,7 @@ const Header = () => {
           </SheetTrigger>
           <MenuContent />
         </Sheet>
-        <Link href={"/"}>
+        <Link href={"/mp"}>
           <h1 className="font-black text-2xl"> FACCA </h1>
         </Link>
         <Sheet>

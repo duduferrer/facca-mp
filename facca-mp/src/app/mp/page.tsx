@@ -1,6 +1,6 @@
 "use server";
 import Categories from "@/components/categories";
-import productsFiltered from "../utils/db/filterProducts";
+import productsFiltered from "@/app/utils/db/filterProducts";
 import HomeClient from "./homeClient";
 import UpdateToast from "@/components/updateToast";
 

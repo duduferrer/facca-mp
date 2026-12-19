@@ -2,7 +2,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { useSession } from "next-auth/react";
-import { BRL } from "../utils/convertAsCurrency";
+import { BRL } from "@/app/utils/convertAsCurrency";
 import StatementTableFrame from "./ui/statementTableFrame";
 export const dynamic = "force-dynamic";
 const Profile = () => {

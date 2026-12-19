@@ -1,16 +1,17 @@
-import Categories from "../../../components/categories";
+import Categories from "@/components/categories";
 import productsFiltered from "@/app/utils/db/filterProducts";
-import CategoryType from "../../utils/enumCategories";
+import CategoryType from "@/app/utils/enumCategories";
 import { db } from "@/lib/prisma";
-import HomeClient from "@/app/(home)/homeClient";
+import HomeClient from "@/app/mp/homeClient";
 
 interface CategoriesPageProps {
-  params: {
+  params: Promise<{
     slug: CategoryType;
-  };
+  }>;
 }
 
-const CategoriesPage = async ({ params: { slug } }: CategoriesPageProps) => {
+const CategoriesPage = async ({ params }: CategoriesPageProps) => {
+  const { slug } = await params;
   const [category, { products, hasMore }] = await Promise.all([
     db.category.findFirst({ where: { slug } }),
     productsFiltered(slug, 1, 30),

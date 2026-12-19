@@ -1,14 +1,8 @@
 "use server";
-import { db } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canManage } from "@/lib/roles";
-import {
-  memberBalance,
-  memberYearFees,
-  roundMoney,
-  sumFees,
-  todayInBrazil,
-} from "@/lib/faccaFees";
+import { memberYearFees, sumFees, todayInBrazil } from "@/lib/faccaFees";
+import { balanceOf, loadFaccaMembers, loadFeesByYear } from "./balances";
 
 export interface OverviewMember {
   id: string;
@@ -55,33 +49,10 @@ export const getFaccaOverview = async (
       ? year
       : today.year;
 
-  const [members, feeRows] = await Promise.all([
-    db.faccaMember.findMany({
-      orderBy: { name: "asc" },
-      include: {
-        opening: true,
-        payments: {
-          select: { id: true, date: true, value: true },
-          orderBy: { date: "desc" },
-        },
-        absences: {
-          select: {
-            id: true,
-            beginDate: true,
-            endDate: true,
-            observation: true,
-            status: true,
-          },
-          orderBy: { beginDate: "desc" },
-        },
-      },
-    }),
-    db.faccaMonthlyFee.findMany(),
+  const [members, feesByYear] = await Promise.all([
+    loadFaccaMembers(),
+    loadFeesByYear(),
   ]);
-  const feesByYear: Record<number, Record<number, number>> = {};
-  for (const row of feeRows) {
-    (feesByYear[row.year] ??= {})[row.month] = Number(row.value);
-  }
   const feeMap = feesByYear[y] ?? {};
 
   members.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -91,22 +62,7 @@ export const getFaccaOverview = async (
     const opening = member.opening
       ? { year: member.opening.year, value: Number(member.opening.value) }
       : null;
-    // Pagamentos contam a partir do ano do saldo inicial (os anteriores já
-    // estão nele)
-    const startYear = opening?.year ?? 0;
-    const payments = roundMoney(
-      member.payments
-        .filter((p) => p.date.getUTCFullYear() >= startYear)
-        .reduce((sum, p) => sum + Number(p.value), 0),
-    );
-    const balance = memberBalance({
-      member,
-      absences: approved,
-      feesByYear,
-      opening,
-      payments,
-      today,
-    });
+    const balance = balanceOf(member, feesByYear, today);
     const months = memberYearFees({
       member,
       absences: approved,

@@ -1,4 +1,6 @@
 "use server";
+import { BRL } from "@/app/utils/convertAsCurrency";
+import { firstNameOf, notifyManagers } from "@/lib/managerAlerts";
 import { db } from "@/lib/prisma";
 import { getCurrentUser, getManager } from "@/lib/auth";
 import { roundMoney, todayInBrazil } from "@/lib/faccaFees";
@@ -45,6 +47,11 @@ export const requestRefund = async (
   }
   await db.refundRequest.create({
     data: { userId: user.id, value: amount, description: text, target },
+  });
+  await notifyManagers({
+    title: "Reembolso para aprovar",
+    body: `${await firstNameOf(user.id)} pediu ${BRL.format(amount)} de reembolso (${target}).`,
+    path: "/facca/manager/refunds",
   });
   return { ok: true };
 };

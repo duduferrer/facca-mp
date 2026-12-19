@@ -1,6 +1,6 @@
 "use server";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getCurrentUser, getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
 import {
   balanceEmail,
   emailConfigured,
@@ -45,6 +45,8 @@ export interface NotificationPrefs {
   pushDevices: number;
   emailAvailable: boolean;
   pushAvailable: boolean;
+  isManager: boolean;
+  managerPush: boolean;
 }
 
 export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null> => {
@@ -52,7 +54,12 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
   if (!user) return null;
   const dbUser = await db.user.findUniqueOrThrow({
     where: { id: user.id },
-    select: { notifyEmail: true, notifyPush: true, _count: { select: { pushSubscriptions: true } } },
+    select: {
+      notifyEmail: true,
+      notifyPush: true,
+      notifyManagerPush: true,
+      _count: { select: { pushSubscriptions: true } },
+    },
   });
   return {
     email: dbUser.notifyEmail,
@@ -60,7 +67,17 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
     pushDevices: dbUser._count.pushSubscriptions,
     emailAvailable: emailConfigured(),
     pushAvailable: pushConfigured(),
+    isManager: roleHierarchy[user.role] >= roleHierarchy[MANAGER_ROLE],
+    managerPush: dbUser.notifyManagerPush,
   };
+};
+
+/** Gerente: liga ou desliga o push de "tem algo para aprovar". */
+export const setMyManagerPush = async (on: boolean): Promise<Result> => {
+  const manager = await getManager();
+  if (!manager) return { ok: false, error: "Sem permissão." };
+  await db.user.update({ where: { id: manager.id }, data: { notifyManagerPush: !!on } });
+  return { ok: true };
 };
 
 /** Liga ou desliga os avisos por email e por push. */
@@ -76,6 +93,7 @@ export const setMyNotificationPrefs = async (prefs: {
   });
   if (!prefs.push) {
     await db.pushSubscription.deleteMany({ where: { userId: user.id } });
+    await db.user.update({ where: { id: user.id }, data: { notifyManagerPush: false } });
   }
   return { ok: true };
 };

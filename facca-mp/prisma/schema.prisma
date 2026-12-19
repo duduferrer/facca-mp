@@ -161,6 +161,8 @@ model User {
   // Avisos de saldo (FACCA e MP). Ligados por padrão.
   notifyEmail       Boolean              @default(true)
   notifyPush        Boolean              @default(true)
+  // Gerente: push quando houver algo esperando aprovação (começa desligado)
+  notifyManagerPush Boolean              @default(false)
   faccaMember       FaccaMember?
   refundRequests    RefundRequest[]
   payIntents        PayIntent[]

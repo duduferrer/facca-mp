@@ -391,3 +391,14 @@ model MacDevice {
   @@index([memberId])
   @@index([status])
 }
+
+// Roteador que busca o mac.txt no site (cada um com o seu token).
+model MacRouter {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  tokenHash   String    @unique // sha256 do token; o token em si não fica salvo
+  tokenHint   String // últimos 4 caracteres, para reconhecer
+  lastFetchAt DateTime?
+  lastHash    String? // sha256 do mac.txt entregue na última busca
+  createdAt   DateTime  @default(now())
+}

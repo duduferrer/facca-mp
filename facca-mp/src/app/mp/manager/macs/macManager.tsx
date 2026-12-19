@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import ConfirmButton from "@/components/confirmButton";
+import RoutersCard from "./routersCard";
 import { toast } from "@/hooks/use-toast";
 import {
   addMacDevice,
@@ -38,8 +39,12 @@ const MacManager = () => {
   const [newLabel, setNewLabel] = useState("");
   const [importText, setImportText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
 
-  const load = () => getMacGroups().then((d) => setData(d ?? null));
+  const load = () => {
+    setVersion((v) => v + 1);
+    return getMacGroups().then((d) => setData(d ?? null));
+  };
   useEffect(() => {
     load();
   }, []);
@@ -136,6 +141,8 @@ const MacManager = () => {
           <DownloadIcon className="mr-2 size-4" /> Baixar mac.txt
         </Button>
       </Card>
+
+      <RoutersCard refreshKey={version} />
 
       <Card className="p-4">
         <h2 className="mb-2 font-semibold">Esperando aprovação ({pending.length})</h2>

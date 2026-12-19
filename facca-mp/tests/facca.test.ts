@@ -115,6 +115,13 @@ describe("FACCA: afastamentos", () => {
   it("recusa datas inválidas", async () => {
     const { user } = await setup();
     loginAs(user.id);
+    expect(await registerMyAbsence("2026-03-01", "2026-03-15")).toEqual({
+      ok: false,
+      error: "Informe o motivo do afastamento.",
+    });
+    expect(await registerMyAbsence("2026-03-01", "2026-03-15", "   ")).toMatchObject({
+      ok: false,
+    });
     expect(await registerMyAbsence("2026-03-15", "2026-03-01")).toMatchObject({ ok: false });
     expect(await registerMyAbsence("2026-02-30", "2026-03-01")).toMatchObject({ ok: false });
     expect(await registerMyAbsence("2026-01-01", "2027-06-01")).toMatchObject({ ok: false });
@@ -123,7 +130,7 @@ describe("FACCA: afastamentos", () => {
   it("só desconta da mensalidade depois de aprovado, e a tela do membro não mostra a situação", async () => {
     const { manager, user } = await setup();
     loginAs(user.id);
-    await registerMyAbsence("2026-03-01", "2026-03-15");
+    await registerMyAbsence("2026-03-01", "2026-03-15", "férias");
     let overview = await getFaccaOverview(2026);
     expect(overview?.me?.fees[2]).toBe(50);
     expect(overview?.me?.absences).toHaveLength(1);
@@ -148,7 +155,7 @@ describe("FACCA: afastamentos", () => {
   it("só gerentes veem, aprovam e apagam afastamentos de todos", async () => {
     const { user, ana } = await setup();
     loginAs(user.id);
-    await registerMyAbsence("2026-03-01", "2026-03-15");
+    await registerMyAbsence("2026-03-01", "2026-03-15", "férias");
     const absence = await db.faccaAbsence.findFirstOrThrow();
     expect(await getAbsences()).toBeUndefined();
     expect(await approveAbsence(absence.id)).toMatchObject({ ok: false });
@@ -176,7 +183,7 @@ describe("FACCA: afastamentos", () => {
     const brunoAbsence = await db.faccaAbsence.findFirstOrThrow();
     loginAs(user.id);
     expect(await deleteMyAbsence(brunoAbsence.id)).toMatchObject({ ok: false });
-    await registerMyAbsence("2026-05-01", "2026-05-02");
+    await registerMyAbsence("2026-05-01", "2026-05-02", "consulta");
     const mine = await db.faccaAbsence.findFirstOrThrow({ where: { status: "PENDING" } });
     expect(await deleteMyAbsence(mine.id)).toEqual({ ok: true });
     expect(await db.faccaAbsence.count()).toBe(1);

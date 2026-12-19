@@ -6,6 +6,7 @@ export const resetDb = async () => {
   await db.$executeRawUnsafe(`
     TRUNCATE "ProductOrder", "Order", "ProductLosses", "Product", "Category",
       "FinancialOperation", "FACCAOperation", "Absence",
+      "FaccaAbsence", "FaccaMember", "FaccaMonthlyFee",
       accounts, sessions, verificationtokens, users
     RESTART IDENTITY CASCADE
   `);

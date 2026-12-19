@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
 const protectedRoutes = ["/mp/purchases", "/mp/profile"];
 const adminRoutes: string[] = [];
 // Todas as páginas de gerente exigem MASTER.
-const masterRoutes = ["/mp/manager"];
+const masterRoutes = ["/mp/manager", "/facca/manager"];
 
 // Hierarquia de roles
 const roleHierarchy: Record<Role, number> = {
@@ -56,5 +56,10 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/mp/purchases/:path*", "/mp/profile/:path*", "/mp/manager/:path*"],
+  matcher: [
+    "/mp/purchases/:path*",
+    "/mp/profile/:path*",
+    "/mp/manager/:path*",
+    "/facca/manager/:path*",
+  ],
 };

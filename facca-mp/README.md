@@ -61,3 +61,16 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+
+## Área FACCA (/facca)
+
+- Qualquer pessoa logada vê as mensalidades do ano de todos os membros.
+  Quem tem a conta ligada a um membro vê as próprias mensalidades e
+  registra afastamentos.
+- Mensalidade do mês = (valor do mês / 30) × (30 − dias afastado), só nos
+  meses em que a pessoa é membro e depois que o mês começou. Afastamento
+  que cobre o mês inteiro conta 30 dias. Regras em `src/lib/faccaFees.ts`.
+- Afastamento registrado pelo próprio membro só desconta depois que um
+  gerente aprova; a tela do membro não mostra essa situação.
+- Gerência em `/facca/manager`: membros (período e conta do site),
+  afastamentos e valor da mensalidade de cada mês (padrão R$ 50).

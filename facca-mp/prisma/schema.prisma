@@ -13,81 +13,81 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role{
+enum Role {
   ADMIN
   USER
   MASTER
 }
-enum FaccaOpType{
+
+enum FaccaOpType {
   INCOME
   OUTCOME
 }
-enum UserOpType{
+
+enum UserOpType {
   PAYMENT
   REFUND
 }
 
 model Category {
-  id       String    @id @unique @default(uuid())
-  name     String
-  slug     String
-  product  Product[]
+  id      String    @id @unique @default(uuid())
+  name    String
+  slug    String
+  product Product[]
 }
 
-model FACCAOperation{
-  id       String    @id @unique @default(uuid())
-  timeStamp    DateTime       @updatedAt
-  type  FaccaOpType
-  value Decimal @db.Decimal(6,2)
-  observation String?
-  isMP Boolean
+model FACCAOperation {
+  id            String      @id @unique @default(uuid())
+  timeStamp     DateTime    @updatedAt
+  type          FaccaOpType
+  value         Decimal     @db.Decimal(6, 2)
+  observation   String?
+  isMP          Boolean
   transactionBy String
 }
 
-model Absence{
-  id       String    @id @unique @default(uuid())
-  timeStamp    DateTime       @updatedAt
-  beginDate DateTime
-  endDate DateTime
+model Absence {
+  id          String   @id @unique @default(uuid())
+  timeStamp   DateTime @updatedAt
+  beginDate   DateTime
+  endDate     DateTime
   observation String?
-  userID  String
-  user  User @relation(fields: [userID], references: [id])
+  userID      String
+  user        User     @relation(fields: [userID], references: [id])
 }
 
-model ProductLosses{
-  id String @id @unique @default(uuid())
+model ProductLosses {
+  id        String   @id @unique @default(uuid())
   timeStamp DateTime @updatedAt
-  quantity Int @db.SmallInt
+  quantity  Int      @db.SmallInt
   productID String
-  product Product @relation(fields: [productID], references: [id])
-
+  product   Product  @relation(fields: [productID], references: [id])
 }
 
 model FinancialOperation {
-  id  String         @id @unique @default(uuid())
-  timeStamp    DateTime       @updatedAt
-  value Decimal @db.Decimal(6,2)
-  type  UserOpType
-  observation String?
-  userID String
-  user  User @relation(fields: [userID], references: [id])
+  id            String     @id @unique @default(uuid())
+  timeStamp     DateTime   @updatedAt
+  value         Decimal    @db.Decimal(6, 2)
+  type          UserOpType
+  observation   String?
+  userID        String
+  user          User       @relation(fields: [userID], references: [id])
   transactionBy String
-  
 }
 
 model Product {
-  id           String         @id @unique @default(uuid())
-  categoryID   String
-  category     Category       @relation(fields: [categoryID], references: [id])
-  slug         String
-  sellPrice    Decimal        @db.Decimal(6, 2)
-  buyPrice     Decimal @db.Decimal(6,2)
-  imageURL     String?
-  barcode      String?
-  name         String
-  stock Int @db.SmallInt @default(0)
-  isVisible Boolean @default(true)
-  productOrder ProductOrder[]
+  id            String          @id @unique @default(uuid())
+  categoryID    String
+  category      Category        @relation(fields: [categoryID], references: [id])
+  slug          String
+  sellPrice     Decimal         @db.Decimal(6, 2)
+  buyPrice      Decimal         @db.Decimal(6, 2)
+  imageURL      String?
+  barcode       String?
+  name          String
+  stock         Int             @default(0) @db.SmallInt
+  isVisible     Boolean         @default(true)
+  productOrder  ProductOrder[]
   productLosses ProductLosses[]
 }
 
@@ -97,9 +97,9 @@ model Order {
   userID       String
   user         User           @relation(fields: [userID], references: [id])
   discount     Float
-  productsSum  Decimal @db.Decimal(6, 2)
-  finalPrice   Decimal @db.Decimal(6, 2)
-  profit       Decimal @db.Decimal(6, 2)
+  productsSum  Decimal        @db.Decimal(6, 2)
+  finalPrice   Decimal        @db.Decimal(6, 2)
+  profit       Decimal        @db.Decimal(6, 2)
   productOrder ProductOrder[]
 }
 
@@ -110,7 +110,7 @@ model ProductOrder {
   productID String
   product   Product @relation(fields: [productID], references: [id])
   price     Decimal @db.Decimal(6, 2)
-  buyPrice  Decimal @db.Decimal(6,2)
+  buyPrice  Decimal @db.Decimal(6, 2)
   quantity  Float
 }
 
@@ -145,20 +145,20 @@ model Session {
 }
 
 model User {
-  id            String    @id @default(cuid())
+  id            String               @id @default(cuid())
   name          String?
-  email         String?   @unique
-  emailVerified DateTime? @map("email_verified")
+  email         String?              @unique
+  emailVerified DateTime?            @map("email_verified")
   image         String?
   accounts      Account[]
   sessions      Session[]
   order         Order[]
-  operations  FinancialOperation[]
-  absence Absence[]
-  role Role @default(USER)
-  member  Boolean @default(true)
-  balance Decimal @db.Decimal(6,2) @default(0)
-
+  operations    FinancialOperation[]
+  absence       Absence[]
+  role          Role                 @default(USER)
+  member        Boolean              @default(true)
+  balance       Decimal              @default(0) @db.Decimal(6, 2)
+  faccaMember   FaccaMember?
 
   @@map("users")
 }
@@ -170,4 +170,52 @@ model VerificationToken {
 
   @@unique([identifier, token])
   @@map("verificationtokens")
+}
+
+// ---------- FACCA ----------
+
+enum FaccaAbsenceStatus {
+  PENDING
+  APPROVED
+}
+
+// Membro da FACCA. Pode ou não ter conta no site (userId).
+model FaccaMember {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  // Primeiro e último mês em que paga mensalidade (dia 1 do mês).
+  // Sem activeUntil = continua ativo.
+  activeFrom  DateTime       @db.Date
+  activeUntil DateTime?      @db.Date
+  userId      String?        @unique
+  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime       @default(now())
+  absences    FaccaAbsence[]
+}
+
+// Afastamento (férias, licença etc.). Desconta da mensalidade os dias
+// afastados, só depois que o gerente aprova.
+model FaccaAbsence {
+  id           String             @id @default(cuid())
+  memberId     String
+  member       FaccaMember        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  beginDate    DateTime           @db.Date
+  endDate      DateTime           @db.Date
+  observation  String?
+  status       FaccaAbsenceStatus @default(PENDING)
+  createdById  String
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([memberId])
+}
+
+// Valor da mensalidade de cada mês. Sem registro, vale o padrão (R$ 50).
+model FaccaMonthlyFee {
+  year  Int
+  month Int
+  value Decimal @db.Decimal(8, 2)
+
+  @@id([year, month])
 }

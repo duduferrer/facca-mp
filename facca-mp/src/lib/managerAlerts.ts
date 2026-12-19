@@ -1,5 +1,5 @@
 // Push para os gerentes quando alguém deixa algo esperando aprovação
-// (afastamento, reembolso, dispositivo). Cada gerente liga no perfil, por tipo.
+// (afastamento, reembolso, dispositivo, ligação de conta). Cada gerente liga no perfil, por tipo.
 // Só do servidor; nunca derruba o pedido de quem enviou.
 import { db } from "@/lib/prisma";
 import { MANAGER_ROLE, roleHierarchy } from "@/lib/roles";
@@ -7,12 +7,13 @@ import { pushConfigured, sendPushes } from "@/lib/notify";
 
 const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").replace(/\/$/, "");
 
-export type ApprovalKind = "absence" | "refund" | "mac";
+export type ApprovalKind = "absence" | "refund" | "mac" | "link";
 
 const prefField = {
   absence: "pushApproveAbsence",
   refund: "pushApproveRefund",
   mac: "pushApproveMac",
+  link: "pushApproveLink",
 } as const;
 
 export const notifyManagers = async (alert: {

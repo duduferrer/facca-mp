@@ -9,12 +9,19 @@ import {
   DiffIcon,
   ShoppingCartIcon,
   UsersIcon,
+  UserCheckIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import NotifyAllButton from "@/components/notifyAllButton";
 import CustomPushCard from "@/components/customPushCard";
 
 const links = [
+  {
+    href: "/facca/manager/links",
+    label: "Ligação de contas",
+    description: "Aprovar quem pediu para ligar a conta a um nome da FACCA",
+    icon: UserCheckIcon,
+  },
   {
     href: "/facca/manager/refunds",
     label: "Reembolsos",

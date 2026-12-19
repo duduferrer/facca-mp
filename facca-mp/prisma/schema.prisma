@@ -177,11 +177,13 @@ model User {
   pushApproveAbsence Boolean              @default(false)
   pushApproveRefund  Boolean              @default(false)
   pushApproveMac     Boolean              @default(false)
+  pushApproveLink    Boolean              @default(false)
   faccaMember        FaccaMember?
   refundRequests     RefundRequest[]
   payIntents         PayIntent[]
   pushSubscriptions  PushSubscription[]
   macDevices         MacDevice[]
+  faccaLinkRequests  FaccaLinkRequest[]
 
   @@map("users")
 }
@@ -204,22 +206,23 @@ enum FaccaAbsenceStatus {
 
 // Membro da FACCA. Pode ou não ter conta no site (userId).
 model FaccaMember {
-  id          String           @id @default(cuid())
-  name        String           @unique
+  id           String             @id @default(cuid())
+  name         String             @unique
   // Primeiro e último mês em que paga mensalidade (dia 1 do mês).
   // Sem activeUntil = continua ativo.
-  activeFrom  DateTime         @db.Date
-  activeUntil DateTime?        @db.Date
-  userId      String?          @unique
-  user        User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt   DateTime         @default(now())
-  absences    FaccaAbsence[]
-  opening     FaccaOpening?
-  payments    FaccaPayment[]
-  payerNames  FaccaPayerName[]
-  pauses      FaccaPause[]
-  extras      FaccaExtra[]
-  macDevices  MacDevice[]
+  activeFrom   DateTime           @db.Date
+  activeUntil  DateTime?          @db.Date
+  userId       String?            @unique
+  user         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+  absences     FaccaAbsence[]
+  opening      FaccaOpening?
+  payments     FaccaPayment[]
+  payerNames   FaccaPayerName[]
+  pauses       FaccaPause[]
+  extras       FaccaExtra[]
+  macDevices   MacDevice[]
+  linkRequests FaccaLinkRequest[]
 }
 
 // Afastamento (férias, licença etc.). Desconta da mensalidade os dias
@@ -424,4 +427,26 @@ model AppSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+enum FaccaLinkStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// A pessoa pede para a conta dela ser ligada a um nome da FACCA; o gerente aprova.
+model FaccaLinkRequest {
+  id           String          @id @default(cuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberId     String
+  member       FaccaMember     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  status       FaccaLinkStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@index([userId])
+  @@index([status])
 }

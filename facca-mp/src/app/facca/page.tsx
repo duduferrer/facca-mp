@@ -6,6 +6,7 @@ import { getFaccaOverview } from "@/app/utils/db/facca/overview";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import { MONTHS } from "@/lib/faccaFees";
 import LoginButton from "./ui/loginButton";
+import LinkRequestCard from "./ui/linkRequestCard";
 import MyAbsences from "./ui/myAbsences";
 import ReturnButton from "./ui/returnButton";
 
@@ -160,10 +161,7 @@ const FaccaPage = async ({
           <MyAbsences absences={me.absences} />
         </div>
       ) : (
-        <Card className="p-4 text-sm text-secondary-foreground">
-          Sua conta ainda não está ligada a um membro da FACCA. Fale com um
-          gerente para ver as suas mensalidades e registrar afastamentos.
-        </Card>
+        <LinkRequestCard />
       )}
 
       <Card className="p-4">

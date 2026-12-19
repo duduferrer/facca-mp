@@ -1,7 +1,8 @@
 "use server";
 import { db } from "@/lib/prisma";
 import { getCurrentUser, getManager } from "@/lib/auth";
-import { buildMacTxt, isRandomMac, normalizeMac, parseMacImport } from "@/lib/mac";
+import { isRandomMac, normalizeMac, parseMacImport } from "@/lib/mac";
+import { approvedMacTxt, newRouterToken, sha256 } from "@/lib/macTxt";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -316,10 +317,62 @@ export const importMacDevices = async (
 /** Conteúdo do mac.txt com os dispositivos aprovados. */
 export const getMacTxt = async (): Promise<string | null> => {
   if (!(await getManager())) return null;
-  const devices = await db.macDevice.findMany({
-    where: { status: "APPROVED" },
-    orderBy: [{ ownerName: "asc" }, { createdAt: "asc" }],
-    select: { mac: true },
-  });
-  return buildMacTxt(devices.map((d) => d.mac));
+  return approvedMacTxt();
+};
+
+// ---------- Roteadores ----------
+
+export interface MacRouterItem {
+  id: string;
+  name: string;
+  tokenHint: string;
+  lastFetchAt: string | null;
+  upToDate: boolean;
+}
+
+export const getMacRouters = async (): Promise<MacRouterItem[] | undefined> => {
+  if (!(await getManager())) return undefined;
+  const [routers, txt] = await Promise.all([
+    db.macRouter.findMany({ orderBy: { createdAt: "asc" } }),
+    approvedMacTxt(),
+  ]);
+  const current = sha256(txt);
+  return routers.map((r) => ({
+    id: r.id,
+    name: r.name,
+    tokenHint: r.tokenHint,
+    lastFetchAt: r.lastFetchAt?.toISOString() ?? null,
+    upToDate: r.lastHash == current,
+  }));
+};
+
+/** Cadastra um roteador. O token aparece só nesta resposta. */
+export const createMacRouter = async (
+  name: string,
+): Promise<{ ok: true; token: string } | { ok: false; error: string }> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  const clean = String(name ?? "").trim().slice(0, 60);
+  if (!clean) return { ok: false, error: "Informe o nome do roteador." };
+  if (await db.macRouter.findUnique({ where: { name: clean } })) {
+    return { ok: false, error: "Já existe um roteador com esse nome." };
+  }
+  const { token, tokenHash, tokenHint } = newRouterToken();
+  await db.macRouter.create({ data: { name: clean, tokenHash, tokenHint } });
+  return { ok: true, token };
+};
+
+/** Gera um token novo; o antigo para de funcionar na hora. */
+export const regenerateMacRouterToken = async (
+  id: string,
+): Promise<{ ok: true; token: string } | { ok: false; error: string }> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  const { token, tokenHash, tokenHint } = newRouterToken();
+  const { count } = await db.macRouter.updateMany({ where: { id }, data: { tokenHash, tokenHint } });
+  return count ? { ok: true, token } : { ok: false, error: "Roteador não encontrado." };
+};
+
+export const deleteMacRouter = async (id: string): Promise<Result> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  await db.macRouter.deleteMany({ where: { id } });
+  return { ok: true };
 };

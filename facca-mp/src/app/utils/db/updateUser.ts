@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/prisma";
+import { getManager } from "@/lib/auth";
 
 export interface UpdateUser {
   id: string;
@@ -10,6 +11,8 @@ export interface UpdateUser {
 }
 
 const updateUserDB = async (user: UpdateUser) => {
+  const manager = await getManager();
+  if (!manager) return false;
   try {
     await db.user.update({
       where: {

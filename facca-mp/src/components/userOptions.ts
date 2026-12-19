@@ -9,7 +9,7 @@ export interface userOptionI {
 
 const UserOptions = async () => {
   const users = await getUsers();
-  const userOptions = users!.map((user) => {
+  const userOptions = (users ?? []).map((user) => {
     return {
       value: user.id,
       label: user.name ? user.name : user.email!,

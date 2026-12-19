@@ -6,6 +6,7 @@ import {
   LogOutIcon,
   MoonIcon,
   SheetIcon,
+  ShieldCheckIcon,
   ShoppingBagIcon,
 } from "lucide-react";
 import { SheetClose, SheetContent, SheetHeader } from "./ui/sheet";
@@ -19,6 +20,7 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { CartContext } from "@/app/providers/cartProvider";
 import Link from "next/link";
 import PaymentQrCode from "./ui/paymentQrCode";
+import { canManage } from "@/lib/roles";
 
 const MenuContent = () => {
   const { setProducts, products } = useContext(CartContext);
@@ -126,6 +128,17 @@ const MenuContent = () => {
                 </Button>
               </Link>
             </SheetClose>
+            {canManage(data?.user.role) ? (
+              <SheetClose asChild>
+                <Link href={"/manager"}>
+                  <Button className="w-full mb-2" variant={"outline"}>
+                    <ShieldCheckIcon className="mr-2" /> Gerência
+                  </Button>
+                </Link>
+              </SheetClose>
+            ) : (
+              <></>
+            )}
             <SheetClose asChild>
               <Link
                 href={

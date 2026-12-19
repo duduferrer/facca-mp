@@ -1,12 +1,17 @@
 "use server";
 import { TableOrder } from "@/app/manager/purchases/ui/table";
 import { db } from "@/lib/prisma";
+import { canManage, getCurrentUser } from "@/lib/auth";
 import { DateRange } from "react-day-picker";
 
 export const getOrders = async (
   date: DateRange | undefined,
   userID: string | undefined
 ) => {
+  const user = await getCurrentUser();
+  // Só o próprio usuário ou um gerente podem ver as compras.
+  // Sem userID a busca traria as compras de todos: só gerente.
+  if (!user || (userID !== user.id && !canManage(user.role))) return undefined;
   try {
     const orders = await db.order.findMany({
       orderBy: {

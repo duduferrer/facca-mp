@@ -2,12 +2,15 @@
 
 import { ProductsDeleted } from "@/app/manager/purchases/ui/table";
 import { db } from "@/lib/prisma";
+import { getManager } from "@/lib/auth";
 
 const deleteOrder = async (
   orderID: string,
   userId: string,
   products: ProductsDeleted[]
 ) => {
+  const manager = await getManager();
+  if (!manager) return false;
   try {
     const order = await db.order.findFirst({
       where: {

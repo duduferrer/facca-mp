@@ -12,7 +12,9 @@ import {
   getMyNotificationPrefs,
   getMyPix,
   getNotifyCandidates,
+  getPushCandidates,
   notifyBalances,
+  sendCustomPush,
   savePushSubscription,
   disableMyPush,
   setMyNotificationPref,
@@ -62,6 +64,7 @@ describe("preferências de aviso", () => {
         emailMp: true,
         pushFacca: true,
         pushMp: true,
+        pushMessages: true,
         pushApproveAbsence: false,
         pushApproveRefund: false,
         pushApproveMac: false,
@@ -199,5 +202,101 @@ describe("teste de cobrança para pessoas escolhidas", () => {
 
     loginAs(ana.id);
     expect(await getNotifyCandidates("MP")).toBeUndefined();
+  });
+});
+
+describe("teste com saldo informado", () => {
+  it("usa o saldo informado e marca push e email com TESTE no início e no fim", async () => {
+    const boss = await createUser({ name: "Gerente", role: "MASTER", email: "g@x.com", balance: 0 });
+    const ana = await createUser({ name: "Ana", email: "ana@x.com", balance: 7 });
+    loginAs(ana.id);
+    await savePushSubscription(sub(1));
+    loginAs(boss.id);
+
+    expect(await notifyBalances("MP", true, [ana.id], "-25,50")).toMatchObject({
+      ok: true,
+      people: 1,
+      emails: 1,
+      pushes: 1,
+    });
+    const [email] = sentEmails() as unknown as { subject: string; text: string; html: string }[];
+    expect(email.subject).toMatch(/^TESTE - .* - TESTE$/);
+    expect(email.subject).toContain("-R$\u00a025,50");
+    expect(email.text.startsWith("TESTE - ")).toBe(true);
+    expect(email.text.endsWith(" - TESTE")).toBe(true);
+    expect(email.text).toContain("000201"); // Pix do saldo informado
+    const payload = JSON.parse(sendNotification.mock.calls[0][1]);
+    expect(payload.title).toBe("TESTE - Marketplace atualizada - TESTE");
+    expect(payload.body).toMatch(/^TESTE - Seu saldo é -R\$\s25,50\. .* - TESTE$/);
+
+    // saldo real continua o mesmo
+    expect(Number((await db.user.findUniqueOrThrow({ where: { id: ana.id } })).balance)).toBe(7);
+    expect(await notifyBalances("MP", true, [ana.id], "abc")).toEqual({
+      ok: false,
+      error: "Saldo do teste inválido.",
+    });
+  });
+
+  it("o aviso normal não leva a marca de teste", async () => {
+    const boss = await createUser({ name: "Gerente", role: "MASTER", balance: 0 });
+    await createUser({ name: "Ana", email: "ana@x.com", balance: -3 });
+    loginAs(boss.id);
+    await notifyBalances("MP", true, undefined, "-99");
+    const [email] = sentEmails() as unknown as { subject: string; text: string }[];
+    expect(email.subject).not.toContain("TESTE");
+    expect(email.text).toContain("-R$\u00a03,00");
+  });
+});
+
+describe("mensagem push do gerente", () => {
+  it("manda o texto só para os escolhidos que deixaram as mensagens ligadas", async () => {
+    const boss = await createUser({ name: "Gerente", role: "MASTER", balance: 0 });
+    const ana = await createUser({ name: "Ana" });
+    const bia = await createUser({ name: "Bia" });
+    const caio = await createUser({ name: "Caio" });
+    loginAs(ana.id);
+    await savePushSubscription(sub(1));
+    loginAs(bia.id);
+    await savePushSubscription(sub(2));
+    await setMyNotificationPref("pushMessages", false);
+    loginAs(caio.id);
+    await savePushSubscription(sub(3));
+
+    loginAs(boss.id);
+    const candidates = await getPushCandidates();
+    expect(candidates?.find((c) => c.name == "Ana")?.canReceive).toBe(true);
+    expect(candidates?.find((c) => c.name == "Bia")?.canReceive).toBe(false);
+    expect(candidates?.find((c) => c.name == "Gerente")?.canReceive).toBe(false);
+
+    const result = await sendCustomPush({
+      title: "Café novo",
+      body: "Chegou café na cozinha.",
+      userIds: [ana.id, bia.id],
+    });
+    expect(result).toEqual({ ok: true, people: 1, skipped: 1, pushes: 1, warnings: [] });
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    const [target, payload] = sendNotification.mock.calls[0];
+    expect(target.endpoint).toBe("https://push.example.com/1");
+    expect(JSON.parse(payload)).toMatchObject({ title: "Café novo", body: "Chegou café na cozinha." });
+  });
+
+  it("valida o texto, as pessoas e a permissão", async () => {
+    const boss = await createUser({ name: "Gerente", role: "MASTER", balance: 0 });
+    const ana = await createUser({ name: "Ana" });
+    loginAs(boss.id);
+    expect(await sendCustomPush({ title: "", body: "x", userIds: [ana.id] })).toMatchObject({ ok: false });
+    expect(await sendCustomPush({ title: "x", body: "", userIds: [ana.id] })).toMatchObject({ ok: false });
+    expect(await sendCustomPush({ title: "x".repeat(61), body: "x", userIds: [ana.id] })).toMatchObject({
+      ok: false,
+    });
+    expect(await sendCustomPush({ title: "x", body: "x", userIds: [] })).toMatchObject({ ok: false });
+
+    loginAs(ana.id);
+    expect(await sendCustomPush({ title: "x", body: "x", userIds: [ana.id] })).toEqual({
+      ok: false,
+      error: "Sem permissão.",
+    });
+    expect(await getPushCandidates()).toBeUndefined();
+    expect(sendNotification).not.toHaveBeenCalled();
   });
 });

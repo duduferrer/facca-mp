@@ -168,6 +168,8 @@ model User {
   emailMp            Boolean              @default(true)
   pushFacca          Boolean              @default(true)
   pushMp             Boolean              @default(true)
+  // Push com mensagem escrita pelo gerente (ligado por padrão)
+  pushMessages       Boolean              @default(true)
   // Gerente: push quando houver algo esperando aprovação (desligados por padrão)
   pushApproveAbsence Boolean              @default(false)
   pushApproveRefund  Boolean              @default(false)

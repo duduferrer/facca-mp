@@ -142,6 +142,11 @@ const NotificationSettings = () => {
               <td className="text-center">{pushCell(row.push)}</td>
             </tr>
           ))}
+          <tr>
+            <td className="py-1">Mensagens da gerência</td>
+            <td />
+            <td className="text-center">{pushCell("pushMessages")}</td>
+          </tr>
           {prefs.isManager
             ? approvalRows.map((row) => (
                 <tr key={row.label}>

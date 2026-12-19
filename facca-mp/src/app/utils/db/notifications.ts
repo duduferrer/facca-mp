@@ -15,6 +15,7 @@ import {
 import { BRL } from "@/app/utils/convertAsCurrency";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { allFaccaBalances } from "./facca/balances";
+import { CUSTOM_PUSH_LIMITS } from "@/lib/customPush";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -41,7 +42,7 @@ export const savePushSubscription = async (sub: {
 };
 
 // Tipos de aviso que a pessoa liga ou desliga no perfil.
-const USER_KEYS = ["emailFacca", "emailMp", "pushFacca", "pushMp"] as const;
+const USER_KEYS = ["emailFacca", "emailMp", "pushFacca", "pushMp", "pushMessages"] as const;
 const MANAGER_KEYS = ["pushApproveAbsence", "pushApproveRefund", "pushApproveMac"] as const;
 export type NotificationKey = (typeof USER_KEYS)[number] | (typeof MANAGER_KEYS)[number];
 
@@ -66,6 +67,7 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
       emailMp: true,
       pushFacca: true,
       pushMp: true,
+      pushMessages: true,
       pushApproveAbsence: true,
       pushApproveRefund: true,
       pushApproveMac: true,
@@ -84,6 +86,7 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
       emailMp: dbUser.emailMp,
       pushFacca: dbUser.pushFacca,
       pushMp: dbUser.pushMp,
+      pushMessages: dbUser.pushMessages,
       pushApproveAbsence: dbUser.pushApproveAbsence,
       pushApproveRefund: dbUser.pushApproveRefund,
       pushApproveMac: dbUser.pushApproveMac,
@@ -126,6 +129,17 @@ const safePix = (make: () => string | null): string | null => {
 
 const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").replace(/\/$/, "");
 
+/** Marca o texto de um aviso de teste: "TESTE - ... - TESTE". */
+const testMark = (text: string) => `TESTE - ${text} - TESTE`;
+
+/** Saldo informado no teste: número entre -9999,99 e 9999,99, com 2 casas. */
+const parseTestBalance = (value: unknown): number | null | "invalid" => {
+  if (value === undefined || value === null || value === "") return null;
+  const n = typeof value == "number" ? value : Number(String(value).replace(",", "."));
+  if (!Number.isFinite(n) || Math.abs(n) > 9999.99) return "invalid";
+  return Math.round(n * 100) / 100;
+};
+
 /**
  * "Avisar todos": manda a cada pessoa o próprio saldo (FACCA ou MP) e o Pix
  * para pagar, por email e push, respeitando quem desligou os avisos.
@@ -134,15 +148,26 @@ const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").repla
 export const notifyBalances = async (
   kind: "MP" | "FACCA",
   onlyDebtors: boolean,
-  /** Teste: manda só para essas pessoas (ignora "só quem deve"). */
+  /** Teste: manda só para essas pessoas (ignora "só quem deve"), marcado com "TESTE". */
   onlyUserIds?: string[],
+  /** Teste: saldo usado no aviso no lugar do saldo real de cada pessoa. */
+  testBalance?: number | string | null,
 ): Promise<
-  | { ok: true; people: number; emails: number; pushes: number; warnings: string[] }
+  | {
+      ok: true;
+      people: number;
+      emails: number;
+      pushes: number;
+      warnings: string[];
+    }
   | { ok: false; error: string }
 > => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
   if (kind != "MP" && kind != "FACCA") return { ok: false, error: "Opção inválida." };
+  const isTest = onlyUserIds !== undefined;
+  const fakeBalance = isTest ? parseTestBalance(testBalance) : null;
+  if (fakeBalance == "invalid") return { ok: false, error: "Saldo do teste inválido." };
 
   // Quem recebe e com qual saldo
   let people: { userId: string; balance: number }[];
@@ -151,14 +176,17 @@ export const notifyBalances = async (
       .filter((m) => m.userId)
       .map((m) => ({ userId: m.userId!, balance: m.balance }));
   } else {
-    people = (
-      await db.user.findMany({ select: { id: true, balance: true } })
-    ).map((u) => ({ userId: u.id, balance: Number(u.balance) }));
+    people = (await db.user.findMany({ select: { id: true, balance: true } })).map((u) => ({
+      userId: u.id,
+      balance: Number(u.balance),
+    }));
   }
   if (onlyUserIds) {
     const chosen = new Set(onlyUserIds.map(String).slice(0, 50));
     if (!chosen.size) return { ok: false, error: "Escolha pelo menos uma pessoa." };
-    people = people.filter((p) => chosen.has(p.userId));
+    people = people
+      .filter((p) => chosen.has(p.userId))
+      .map((p) => (fakeBalance === null ? p : { ...p, balance: fakeBalance }));
   } else if (onlyDebtors) {
     people = people.filter((p) => p.balance < 0);
   }
@@ -210,23 +238,34 @@ export const notifyBalances = async (
     const wantsEmail = kind == "FACCA" ? user.emailFacca : user.emailMp;
     const wantsPush = user.notifyPush && (kind == "FACCA" ? user.pushFacca : user.pushMp);
     if (wantsEmail && user.email) {
-      const { text, html } = balanceEmail({ name: firstName, area, balance, pix, siteUrl: siteUrl() });
-      emails.push({
-        to: user.email,
-        subject: `${area} atualizada: seu saldo é ${balance}`,
-        text,
-        html,
+      const { text, html } = balanceEmail({
+        name: firstName,
+        area,
+        balance,
+        pix,
+        siteUrl: siteUrl(),
       });
+      const subject = `${area} atualizada: seu saldo é ${balance}`;
+      emails.push(
+        isTest
+          ? {
+              to: user.email,
+              subject: testMark(subject),
+              text: testMark(text),
+              html: `<p><strong>TESTE -</strong></p>${html}<p><strong>- TESTE</strong></p>`,
+            }
+          : { to: user.email, subject, text, html },
+      );
     }
     if (wantsPush) {
       for (const sub of user.pushSubscriptions) {
         pushes.push({
           target: sub,
           payload: {
-            title: `${area} atualizada`,
-            body: owes
-              ? `Seu saldo é ${balance}. Toque para copiar o Pix.`
-              : `Seu saldo é ${balance}.`,
+            title: isTest ? testMark(`${area} atualizada`) : `${area} atualizada`,
+            body: (isTest ? testMark : (s: string) => s)(
+              owes ? `Seu saldo é ${balance}. Toque para copiar o Pix.` : `Seu saldo é ${balance}.`,
+            ),
             url: kind == "FACCA" ? `${siteUrl()}/facca` : `${siteUrl()}/mp`,
             pixUrl: owes ? pixPage : undefined,
           },
@@ -237,12 +276,15 @@ export const notifyBalances = async (
 
   const [emailResult, pushResult] = await Promise.all([sendEmails(emails), sendPushes(pushes)]);
   if (pushResult.gone.length) {
-    await db.pushSubscription.deleteMany({ where: { endpoint: { in: pushResult.gone } } });
+    await db.pushSubscription.deleteMany({
+      where: { endpoint: { in: pushResult.gone } },
+    });
   }
   const warnings: string[] = [];
   if (!emailConfigured()) warnings.push("Email não configurado (RESEND_API_KEY e RESEND_FROM).");
   if (!pushConfigured()) warnings.push("Push não configurado (chaves VAPID).");
-  if (emailResult.failed) warnings.push(`${emailResult.failed} email(s) não foram aceitos pelo Resend.`);
+  if (emailResult.failed)
+    warnings.push(`${emailResult.failed} email(s) não foram aceitos pelo Resend.`);
   return {
     ok: true,
     people: [...people].filter((p) => byId.has(p.userId)).length,
@@ -286,6 +328,99 @@ export const getNotifyCandidates = async (
     }));
 };
 
+/** Quem pode receber uma mensagem do gerente (com acesso ao beta). */
+export const getPushCandidates = async (): Promise<
+  { id: string; name: string; canReceive: boolean }[] | undefined
+> => {
+  if (!(await getManager())) return undefined;
+  const betaOpen = await isBetaOpen();
+  const users = await db.user.findMany({
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      betaTester: true,
+      notifyPush: true,
+      pushMessages: true,
+      _count: { select: { pushSubscriptions: true } },
+    },
+    orderBy: { name: "asc" },
+  });
+  return users
+    .filter((u) => betaOpen || u.betaTester || roleHierarchy[u.role] >= roleHierarchy[MANAGER_ROLE])
+    .map((u) => ({
+      id: u.id,
+      name: u.name ?? "",
+      canReceive: u.notifyPush && u.pushMessages && u._count.pushSubscriptions > 0,
+    }));
+};
+
+/**
+ * Push com título e texto escritos pelo gerente, só para as pessoas
+ * escolhidas. Respeita quem desligou "Mensagens da gerência" ou o push.
+ */
+export const sendCustomPush = async (input: {
+  title: string;
+  body: string;
+  userIds: string[];
+}): Promise<
+  | {
+      ok: true;
+      people: number;
+      skipped: number;
+      pushes: number;
+      warnings: string[];
+    }
+  | { ok: false; error: string }
+> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  const title = String(input?.title ?? "").trim();
+  const body = String(input?.body ?? "").trim();
+  const ids = [...new Set((Array.isArray(input?.userIds) ? input.userIds : []).map(String))];
+  if (!title) return { ok: false, error: "Escreva o título." };
+  if (!body) return { ok: false, error: "Escreva a mensagem." };
+  if (title.length > CUSTOM_PUSH_LIMITS.title) return { ok: false, error: "Título muito longo." };
+  if (body.length > CUSTOM_PUSH_LIMITS.body) return { ok: false, error: "Mensagem muito longa." };
+  if (!ids.length) return { ok: false, error: "Escolha pelo menos uma pessoa." };
+  if (ids.length > CUSTOM_PUSH_LIMITS.people) {
+    return {
+      ok: false,
+      error: `No máximo ${CUSTOM_PUSH_LIMITS.people} pessoas por vez.`,
+    };
+  }
+  if (!pushConfigured()) return { ok: false, error: "Push não configurado (chaves VAPID)." };
+
+  const allowed = new Set((await getPushCandidates())?.map((c) => c.id));
+  const users = await db.user.findMany({
+    where: {
+      id: { in: ids.filter((id) => allowed.has(id)) },
+      notifyPush: true,
+      pushMessages: true,
+    },
+    select: { id: true, pushSubscriptions: true },
+  });
+  const reached = users.filter((u) => u.pushSubscriptions.length > 0);
+  const pushes = reached.flatMap((u) =>
+    u.pushSubscriptions.map((target) => ({
+      target,
+      payload: { title, body, url: `${siteUrl()}/mp` },
+    })),
+  );
+  const result = await sendPushes(pushes);
+  if (result.gone.length) {
+    await db.pushSubscription.deleteMany({
+      where: { endpoint: { in: result.gone } },
+    });
+  }
+  return {
+    ok: true,
+    people: reached.length,
+    skipped: ids.length - reached.length,
+    pushes: result.sent,
+    warnings: [],
+  };
+};
+
 /** Pix de quem está logado para a página aberta pela notificação. */
 export const getMyPix = async (
   kind: "MP" | "FACCA",
@@ -295,12 +430,18 @@ export const getMyPix = async (
   if (kind == "FACCA") {
     const balance = (await allFaccaBalances()).find((m) => m.userId == user.id)?.balance ?? 0;
     return balance < 0
-      ? { pix: safePix(() => generatePixFacca(String(-balance))), debt: -balance }
+      ? {
+          pix: safePix(() => generatePixFacca(String(-balance))),
+          debt: -balance,
+        }
       : { pix: null, debt: 0 };
   }
   const dbUser = await db.user.findUniqueOrThrow({ where: { id: user.id } });
   const balance = Number(dbUser.balance);
   return balance < 0
-    ? { pix: safePix(() => generatePixMP(String(balance), user.id)), debt: -balance }
+    ? {
+        pix: safePix(() => generatePixMP(String(balance), user.id)),
+        debt: -balance,
+      }
     : { pix: null, debt: 0 };
 };

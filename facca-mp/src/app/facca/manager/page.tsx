@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import NotifyAllButton from "@/components/notifyAllButton";
+import CustomPushCard from "@/components/customPushCard";
 
 const links = [
   {
@@ -75,6 +76,9 @@ const FaccaManagerHome = () => (
     <h1 className="mb-4 text-center text-lg font-bold">GERÊNCIA DA FACCA</h1>
     <div className="mb-3">
       <NotifyAllButton kind="FACCA" />
+    </div>
+    <div className="mb-3">
+      <CustomPushCard />
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
       {links.map((link) => (

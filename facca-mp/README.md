@@ -20,6 +20,20 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
+## Login de teste (sem Google)
+
+Fora da produção dá para entrar com uma conta genérica, como **usuário comum** ou como **gerente**, na página `/dev-login`. Ele só liga com as duas variáveis abaixo, e nunca em produção (`VERCEL_ENV=production`), mesmo com elas definidas:
+
+```
+DEV_LOGIN_ENABLED=true
+DEV_LOGIN_PASSWORD=uma-senha-so-para-testes
+```
+
+- **Local:** coloque as duas no `.env` e rode `npm run dev`.
+- **Vercel:** em Settings > Environment Variables, crie as duas marcando **só Preview**. Atenção: se a prévia usa o mesmo `DATABASE_URL` da produção, a conta de gerente de teste mexe nos dados reais. Use um banco separado para Preview antes de ligar.
+
+As contas criadas são `teste-usuario@facca.local` e `teste-gerente@facca.local`.
+
 ## Testes
 
 Os testes ficam em `tests/` e usam um banco Postgres **só para testes**, porque eles apagam todos os dados antes de cada teste. Por segurança, eles só rodam com `TEST_DATABASE_URL` e o nome do banco precisa conter `test`.

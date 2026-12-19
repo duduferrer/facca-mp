@@ -11,6 +11,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import NotifyAllButton from "@/components/notifyAllButton";
 
 const links = [
   {
@@ -72,6 +73,9 @@ const links = [
 const FaccaManagerHome = () => (
   <div className="mx-2 mt-4 lg:mx-auto lg:max-w-3xl">
     <h1 className="mb-4 text-center text-lg font-bold">GERÊNCIA DA FACCA</h1>
+    <div className="mb-3">
+      <NotifyAllButton kind="FACCA" />
+    </div>
     <div className="grid gap-3 sm:grid-cols-2">
       {links.map((link) => (
         <Link key={link.href} href={link.href}>

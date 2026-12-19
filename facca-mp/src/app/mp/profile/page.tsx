@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { useSession } from "next-auth/react";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import StatementTableFrame from "./ui/statementTableFrame";
+import NotificationSettings from "@/components/notificationSettings";
 export const dynamic = "force-dynamic";
 const Profile = () => {
   const { data } = useSession();
@@ -45,6 +46,9 @@ const Profile = () => {
                 </span>
               )}
             </p>
+          </div>
+          <div className="mt-6">
+            <NotificationSettings />
           </div>
           <div>Extrato de mensalidades e pagamentos</div>
           <StatementTableFrame userID={userID} />

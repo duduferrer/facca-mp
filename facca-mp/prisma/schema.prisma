@@ -145,22 +145,26 @@ model Session {
 }
 
 model User {
-  id             String               @id @default(cuid())
-  name           String?
-  email          String?              @unique
-  emailVerified  DateTime?            @map("email_verified")
-  image          String?
-  accounts       Account[]
-  sessions       Session[]
-  order          Order[]
-  operations     FinancialOperation[]
-  absence        Absence[]
-  role           Role                 @default(USER)
-  member         Boolean              @default(true)
-  balance        Decimal              @default(0) @db.Decimal(6, 2)
-  faccaMember    FaccaMember?
-  refundRequests RefundRequest[]
-  payIntents     PayIntent[]
+  id                String               @id @default(cuid())
+  name              String?
+  email             String?              @unique
+  emailVerified     DateTime?            @map("email_verified")
+  image             String?
+  accounts          Account[]
+  sessions          Session[]
+  order             Order[]
+  operations        FinancialOperation[]
+  absence           Absence[]
+  role              Role                 @default(USER)
+  member            Boolean              @default(true)
+  balance           Decimal              @default(0) @db.Decimal(6, 2)
+  // Avisos de saldo (FACCA e MP). Ligados por padrão.
+  notifyEmail       Boolean              @default(true)
+  notifyPush        Boolean              @default(true)
+  faccaMember       FaccaMember?
+  refundRequests    RefundRequest[]
+  payIntents        PayIntent[]
+  pushSubscriptions PushSubscription[]
 
   @@map("users")
 }
@@ -344,4 +348,17 @@ model PayIntent {
   createdAt      DateTime      @default(now())
 
   @@index([payerUserId, kind])
+}
+
+// Navegador/celular onde a pessoa ativou os avisos (Web Push).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

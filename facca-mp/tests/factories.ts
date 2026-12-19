@@ -7,6 +7,7 @@ export const resetDb = async () => {
     TRUNCATE "ProductOrder", "Order", "ProductLosses", "Product", "Category",
       "FinancialOperation", "FACCAOperation", "Absence",
       "FaccaAbsence", "FaccaOpening", "FaccaPayment", "FaccaPayerName",
+      "FaccaPause", "FaccaExtra",
       "FaccaMember", "FaccaMonthlyFee",
       accounts, sessions, verificationtokens, users
     RESTART IDENTITY CASCADE

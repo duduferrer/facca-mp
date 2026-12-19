@@ -2,7 +2,12 @@
 import { getCurrentUser } from "@/lib/auth";
 import { canManage } from "@/lib/roles";
 import { memberYearFees, sumFees, todayInBrazil } from "@/lib/faccaFees";
-import { balanceOf, loadFaccaMembers, loadFeesByYear } from "./balances";
+import {
+  balanceOf,
+  discountRanges,
+  loadFaccaMembers,
+  loadFeesByYear,
+} from "./balances";
 
 export interface OverviewMember {
   id: string;
@@ -23,6 +28,8 @@ export interface FaccaOverview {
     total: number;
     balance: number;
     opening: { year: number; value: number } | null;
+    pausedSince: string | null; // afastado (fora da FACCA) desde
+    extras: { id: string; date: string; value: number; description: string | null }[];
     payments: { id: string; date: string; value: number }[]; // do ano
     absences: {
       id: string;
@@ -58,7 +65,7 @@ export const getFaccaOverview = async (
   members.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   let me: FaccaOverview["me"] = null;
   const list = members.map((member) => {
-    const approved = member.absences.filter((a) => a.status == "APPROVED");
+    const approved = discountRanges(member);
     const opening = member.opening
       ? { year: member.opening.year, value: Number(member.opening.value) }
       : null;
@@ -80,6 +87,19 @@ export const getFaccaOverview = async (
         total,
         balance,
         opening,
+        pausedSince:
+          member.pauses
+            .find((p) => !p.endDate)
+            ?.beginDate.toISOString()
+            .slice(0, 10) ?? null,
+        extras: member.extras
+          .filter((e) => e.date.getUTCFullYear() == y)
+          .map((e) => ({
+            id: e.id,
+            date: e.date.toISOString().slice(0, 10),
+            value: (e.type == "CREDIT" ? 1 : -1) * Number(e.value),
+            description: e.description,
+          })),
         payments: member.payments
           .filter((p) => p.date.getUTCFullYear() == y)
           .map((p) => ({

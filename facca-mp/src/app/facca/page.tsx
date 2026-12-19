@@ -7,6 +7,7 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { MONTHS } from "@/lib/faccaFees";
 import LoginButton from "./ui/loginButton";
 import MyAbsences from "./ui/myAbsences";
+import ReturnButton from "./ui/returnButton";
 
 export const metadata = { title: "FACCA" };
 export const dynamic = "force-dynamic";
@@ -65,6 +66,19 @@ const FaccaPage = async ({
         </div>
       </div>
 
+      {me?.pausedSince ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-sm">
+            Você está afastado da FACCA desde{" "}
+            {me.pausedSince.split("-").reverse().join("/")}, e a mensalidade não
+            está contando. Quando voltar, aperte o botão.
+          </p>
+          <ReturnButton />
+        </Card>
+      ) : (
+        <></>
+      )}
+
       {me ? (
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-4">
@@ -97,6 +111,30 @@ const FaccaPage = async ({
                 </tr>
               </tbody>
             </table>
+            {me.extras.length ? (
+              <>
+                <h2 className="mb-2 mt-4 font-semibold">
+                  Créditos e débitos extras em {year}
+                </h2>
+                <table className="w-full text-sm">
+                  <tbody>
+                    {me.extras.map((extra) => (
+                      <tr key={extra.id} className="border-b last:border-0">
+                        <td className="py-1">
+                          {extra.date.split("-").reverse().join("/")}
+                          {extra.description ? ` · ${extra.description}` : ""}
+                        </td>
+                        <td className={`py-1 text-right ${balanceClass(extra.value)}`}>
+                          {BRL.format(extra.value)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <></>
+            )}
             <h2 className="mb-2 mt-4 font-semibold">Seus pagamentos em {year}</h2>
             {me.payments.length ? (
               <table className="w-full text-sm">

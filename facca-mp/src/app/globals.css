@@ -3,80 +3,58 @@
 @tailwind utilities;
 
 @layer base {
+  /* Identidade visual "Cantina com faca no pires" (direção C, teste 1) */
   .light {
-    /* Name: custom color palette
-       Author: Ilias Ism
-       URL: https://gradient.page */
-
-    /* CSS: .bg-gradient { background: var(--gradient) } */
-    --gradient: linear-gradient(to top left, #004680, #4484ba);
-    --background: 220 100% 98.5%;
-    --foreground: 220 10% 1%;
-
-    --muted: 220 10% 92.5%;
-    --muted-foreground: 220 5% 42.5%;
-
-    --popover: 220 10% 92.5%;
-    --popover-foreground: 220 10% 1.25%;
-
-    --card: 220 10% 92.5%;
-    --card-foreground: 220 10% 1.25%;
-
-    --border: 220 15% 90%;
-    --input: 220 15% 90%;
-
-    --primary: 220 100% 25%;
-    --primary-foreground: 220 2% 92.5%;
-
-    --secondary: 220 5% 96.25%;
-    --secondary-foreground: 220 7% 12.5%;
-
-    --accent: 220 5% 96.25%;
-    --accent-foreground: 220 7% 12.5%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-
-    --ring: 220 100% 25%;
-
-    --radius: 0.5rem;
+    --background: 36 100% 98%; /* Leite #FFFBF5 */
+    --foreground: 23 43% 8%; /* Torra #1E130C */
+    --card: 0 0% 100%;
+    --card-foreground: 23 43% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 23 43% 8%;
+    --primary: 22 43% 16%; /* Café #3A2417 */
+    --primary-foreground: 36 100% 95%; /* Creme #FFF4E4 */
+    --secondary: 36 100% 95%;
+    --secondary-foreground: 22 43% 16%;
+    --muted: 36 100% 95%;
+    --muted-foreground: 24 21% 30%; /* #5E4A3D */
+    --accent: 36 100% 95%;
+    --accent-foreground: 22 43% 16%;
+    --border: 34 44% 86%; /* #EBDDCB */
+    --input: 34 44% 86%;
+    --ring: 30 87% 54%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --highlight: 30 87% 54%; /* Laranja #F08A24 */
+    --highlight-foreground: 22 43% 16%;
+    --logo: 22 43% 16%; /* xícara e cabo da faca */
+    --success: 152 44% 33%; /* Folha #2F7A57 */
+    --radius: 0.875rem;
   }
   .dark {
-    /* Name: custom color palette
-       Author: Ilias Ism
-       URL: https://gradient.page */
-
-    /* CSS: .bg-gradient { background: var(--gradient) } */
-    --gradient: linear-gradient(to top left, #00d2ff, #3a7bd5);
-
-    --background: 203 65% 4%;
-    --foreground: 203 10% 97.5%;
-
-    --muted: 203 50% 15%;
-    --muted-foreground: 203 10% 55%;
-
-    --popover: 203 45% 6.5%;
-    --popover-foreground: 203 10% 97.5%;
-
-    --card: 203 45% 6.5%;
-    --card-foreground: 203 10% 97.5%;
-
-    --border: 203 50% 15%;
-    --input: 203 50% 15%;
-
-    --primary: 203 100% 50%;
-    --primary-foreground: 203 10% 5%;
-
-    --secondary: 203 50% 15%;
-    --secondary-foreground: 203 10% 97.5%;
-
-    --accent: 203 50% 15%;
-    --accent-foreground: 203 10% 97.5%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 203 10% 97.5%;
-
-    --ring: 203 100% 50%;
+    --background: 24 41% 7%; /* #1A110B */
+    --foreground: 36 100% 95%; /* Creme */
+    --card: 23 40% 12%; /* #2A1B12 */
+    --card-foreground: 36 100% 95%;
+    --popover: 23 40% 12%;
+    --popover-foreground: 36 100% 95%;
+    --primary: 30 87% 54%; /* Laranja */
+    --primary-foreground: 22 43% 16%; /* Café */
+    --secondary: 23 34% 18%; /* #3D2A1E */
+    --secondary-foreground: 36 100% 95%;
+    --muted: 23 34% 18%;
+    --muted-foreground: 30 26% 71%; /* #C9B6A3 */
+    --accent: 23 34% 18%;
+    --accent-foreground: 36 100% 95%;
+    --border: 23 34% 18%;
+    --input: 23 34% 18%;
+    --ring: 30 87% 54%;
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --highlight: 30 87% 54%;
+    --highlight-foreground: 22 43% 16%;
+    --logo: 36 100% 95%;
+    --success: 150 43% 56%; /* #5FBF8F */
+    --radius: 0.875rem;
   }
 }
 
@@ -89,6 +67,11 @@
   }
   html {
     @apply h-full;
+  }
+  /* títulos das páginas na fonte da marca; uma classe no próprio título ainda vale mais */
+  h1,
+  h2 {
+    @apply font-display font-semibold;
   }
 
   input[type="number"]::-webkit-inner-spin-button,

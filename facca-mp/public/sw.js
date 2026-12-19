@@ -2,7 +2,7 @@
 // Guarda em cache só os arquivos estáticos do Next (que mudam de nome a cada
 // versão) e os ícones. Páginas, preços e saldo sempre vêm da rede, para
 // nunca mostrar dado velho.
-const CACHE = "facca-static-v1";
+const CACHE = "facca-static-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 

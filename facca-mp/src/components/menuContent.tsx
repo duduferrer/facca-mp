@@ -135,7 +135,7 @@ const MenuContent = () => {
                   <p>
                     Saldo FACCA:{" "}
                     <span
-                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-red-600" : ""}`}
+                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-destructive" : ""}`}
                     >
                       {BRL.format(faccaBalance)}
                     </span>

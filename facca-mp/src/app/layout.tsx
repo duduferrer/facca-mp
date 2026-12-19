@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Fredoka, Nunito } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/header";
 import AuthProvider from "./providers/authProvider";
@@ -6,6 +7,20 @@ import { ThemeProvider } from "./providers/themeProvider";
 import CartProvider from "./providers/cartProvider";
 import { Toaster } from "@/components/ui/toaster";
 import ServiceWorkerRegister from "@/components/serviceWorkerRegister";
+
+// Fontes da marca: Fredoka nos títulos e no logo, Nunito no resto
+const fontDisplay = Fredoka({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-display",
+  display: "swap",
+});
+const fontSans = Nunito({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "FACCA APP-BH",
@@ -23,8 +38,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFBF5" },
+    { media: "(prefers-color-scheme: dark)", color: "#1A110B" },
   ],
 };
 
@@ -34,8 +49,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
-      <body>
+    <html
+      lang="pt-BR"
+      suppressHydrationWarning
+      className={`${fontDisplay.variable} ${fontSans.variable}`}
+    >
+      <body className="font-sans">
         <ThemeProvider attribute="class" enableSystem>
           <AuthProvider>
             <CartProvider>

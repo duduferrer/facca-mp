@@ -42,7 +42,8 @@ export default function RootLayout({
               <Toaster />
               <ServiceWorkerRegister />
               <Header />
-              {children}
+              {/* o header é fixo e tem 80px (h-20): o conteúdo começa logo abaixo dele */}
+              <main className="pt-20">{children}</main>
             </CartProvider>
           </AuthProvider>
         </ThemeProvider>

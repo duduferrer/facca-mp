@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const ProductManager = async () => {
   const products = await getAllProducts();
   return (
-    <div className="mt-20">
+    <div className="mt-4">
       <ProductManagerTable products={products} />
     </div>
   );

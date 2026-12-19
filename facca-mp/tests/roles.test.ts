@@ -55,6 +55,7 @@ describe("middleware", () => {
       "/facca/manager/fees",
       "/facca/manager/opening",
       "/facca/manager/payments",
+      "/facca/manager/shopping",
     ]) {
       expect(await visit(path, "USER")).toBe("/mp");
       expect(await visit(path, "ADMIN")).toBe("/mp");

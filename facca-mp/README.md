@@ -83,3 +83,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/deploym
   primeiro "-" da descrição (como no facca_script). O site lembra qual
   membro corresponde a cada nome e não lança a mesma transação duas vezes
   (pelo Identificador do Nubank).
+- Lista de compras: em `/facca/manager/shopping` o gerente cola o pedido
+  do mercado (nome, quantidade e valor de cada item). Cada item vira um
+  gasto da FACCA ou do MP; os do MP podem somar no estoque de um produto
+  ou cadastrar um produto novo, com venda sugerida no dobro do custo.

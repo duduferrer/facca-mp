@@ -98,7 +98,10 @@ const BalanceManCard = ({
                 onChange={(e) => setValue(Number(e.target.value))}
               />
               <Label>Observação</Label>
-              <Input type="text" />
+              <Input
+                type="text"
+                onChange={(e) => setObservation(e.target.value)}
+              />
             </div>
           ) : (
             <div>
@@ -115,7 +118,7 @@ const BalanceManCard = ({
                 <Label>MarketPlace</Label>
                 <Input
                   type="checkbox"
-                  onChange={(e) => setIsMP(Boolean(e.target.value))}
+                  onChange={(e) => setIsMP(e.target.checked)}
                 />
               </div>
 

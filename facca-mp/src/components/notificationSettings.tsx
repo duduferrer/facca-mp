@@ -45,6 +45,7 @@ const approvalRows: { label: string; push: NotificationKey }[] = [
   { label: "Afastamento para aprovar", push: "pushApproveAbsence" },
   { label: "Reembolso para aprovar", push: "pushApproveRefund" },
   { label: "Dispositivo do Wi-Fi para aprovar", push: "pushApproveMac" },
+  { label: "Ligação de conta à FACCA para aprovar", push: "pushApproveLink" },
 ];
 
 // Opções de aviso no perfil: a pessoa escolhe cada tipo, por email e por push.

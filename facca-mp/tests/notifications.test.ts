@@ -8,6 +8,7 @@ vi.mock("web-push", () => ({
 import { db } from "@/lib/prisma";
 import { loginAs } from "./session";
 import { createUser } from "./factories";
+import { readPixLink } from "@/lib/pixLink";
 import {
   getMyNotificationPrefs,
   getMyPix,
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_PIX_KEY", "mp@exemplo.com");
   vi.stubEnv("NEXT_PUBLIC_PIX_NAME", "Marketplace");
   vi.stubEnv("NEXT_PUBLIC_PIX_CITY", "Belo Horizonte");
+  vi.stubEnv("PIX_LINK_SECRET", "segredo-de-teste");
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
@@ -139,7 +141,14 @@ describe("avisar todos", () => {
     expect(emails[0].text).toContain("000201"); // Pix copia e cola
     const [target, payload] = sendNotification.mock.calls[0];
     expect(target.endpoint).toBe("https://push.example.com/1");
-    expect(JSON.parse(payload).pixUrl).toMatch(/\/pix\/mp$/);
+    // "Copiar Pix" abre a página que só copia o Pix, com link assinado
+    const pixUrl = new URL(JSON.parse(payload).pixUrl);
+    expect(pixUrl.pathname).toBe("/pix/copiar");
+    expect(readPixLink(pixUrl.searchParams.get("t"))).toEqual({
+      kind: "MP",
+      userId: ana.id,
+      amount: 12.5,
+    });
   });
 
   it("com todos marcados avisa também quem não deve, sem Pix", async () => {
@@ -228,6 +237,9 @@ describe("teste com saldo informado", () => {
     const payload = JSON.parse(sendNotification.mock.calls[0][1]);
     expect(payload.title).toBe("TESTE - Marketplace atualizada - TESTE");
     expect(payload.body).toMatch(/^TESTE - Seu saldo é -R\$\s25,50\. .* - TESTE$/);
+    expect(readPixLink(new URL(payload.pixUrl).searchParams.get("t"))).toMatchObject({
+      amount: 25.5,
+    });
 
     // saldo real continua o mesmo
     expect(Number((await db.user.findUniqueOrThrow({ where: { id: ana.id } })).balance)).toBe(7);

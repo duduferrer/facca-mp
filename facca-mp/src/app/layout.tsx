@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, Nunito } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import Header from "@/components/header";
 import AuthProvider from "./providers/authProvider";
@@ -8,16 +8,43 @@ import CartProvider from "./providers/cartProvider";
 import { Toaster } from "@/components/ui/toaster";
 import ServiceWorkerRegister from "@/components/serviceWorkerRegister";
 
-// Fontes da marca: Fredoka nos títulos e no logo, Nunito no resto
-const fontDisplay = Fredoka({
-  subsets: ["latin"],
-  weight: ["500", "600"],
+// Fontes da marca: Fredoka nos títulos e no logo, Nunito no resto.
+// Ficam no projeto (licença OFL em src/app/fonts) para o build não depender
+// de baixar do Google Fonts, que às vezes falha na Vercel.
+const fontDisplay = localFont({
+  src: [
+    {
+      path: "./fonts/fredoka-latin-500-normal.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./fonts/fredoka-latin-600-normal.woff2",
+      weight: "600",
+      style: "normal",
+    },
+  ],
   variable: "--font-display",
   display: "swap",
 });
-const fontSans = Nunito({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const fontSans = localFont({
+  src: [
+    {
+      path: "./fonts/nunito-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/nunito-latin-600-normal.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "./fonts/nunito-latin-700-normal.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-sans",
   display: "swap",
 });

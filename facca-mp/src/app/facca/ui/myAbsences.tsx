@@ -80,10 +80,11 @@ const MyAbsences = ({ absences }: { absences: Absence[] }) => {
           </label>
         </div>
         <Input
-          placeholder="Motivo (opcional), ex.: férias"
+          placeholder="Motivo, ex.: férias"
           value={observation}
           onChange={(e) => setObservation(e.target.value)}
           maxLength={200}
+          required
         />
         <Button type="submit" disabled={isLoading} className="w-full">
           Registrar afastamento

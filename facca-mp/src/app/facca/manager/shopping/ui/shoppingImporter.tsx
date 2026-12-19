@@ -13,6 +13,7 @@ import {
   ShoppingProduct,
 } from "@/app/utils/db/facca/shopping";
 import { parseShoppingList, ShoppingItem } from "@/lib/shoppingList";
+import PhotoPicker from "@/components/photoPicker";
 
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -29,6 +30,7 @@ interface Row extends ShoppingItem {
   newName: string;
   newCategory: string;
   newSell: string;
+  newImage: string;
 }
 
 const ShoppingImporter = () => {
@@ -69,6 +71,7 @@ const ShoppingImporter = () => {
         newName: item.name,
         newCategory: "",
         newSell: String(suggestedSell(item.total / item.quantity)),
+        newImage: "",
       })),
     );
   };
@@ -92,6 +95,7 @@ const ShoppingImporter = () => {
                 name: r.newName,
                 categoryId: r.newCategory,
                 sellPrice: Number(r.newSell.replace(",", ".")),
+                imageURL: r.newImage || undefined,
               }
             : undefined,
         stockQuantity: Number(r.stockQuantity),
@@ -231,6 +235,13 @@ const ShoppingImporter = () => {
                               onChange={(e) => update(i, { newSell: e.target.value })}
                             />
                           </label>
+                          <div className="md:col-span-3">
+                            <PhotoPicker
+                              query={row.newName}
+                              value={row.newImage}
+                              onChange={(url) => update(i, { newImage: url })}
+                            />
+                          </div>
                           <p className="text-xs text-muted-foreground md:col-span-3">
                             Custo {BRL.format(unitCost)} por unidade. Venda sugerida{" "}
                             {BRL.format(suggestedSell(unitCost))} (o dobro do custo).

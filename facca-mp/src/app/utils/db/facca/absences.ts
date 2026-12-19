@@ -20,11 +20,14 @@ export const registerMyAbsence = async (
   }
   const range = parseRange(begin, end);
   if ("error" in range) return { ok: false, error: range.error };
+  // Quando o próprio membro registra, o motivo é obrigatório
+  const reason = cleanText(observation);
+  if (!reason) return { ok: false, error: "Informe o motivo do afastamento." };
   await db.faccaAbsence.create({
     data: {
       memberId: member.id,
       ...range,
-      observation: cleanText(observation),
+      observation: reason,
       createdById: user.id,
     },
   });

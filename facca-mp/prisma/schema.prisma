@@ -145,20 +145,21 @@ model Session {
 }
 
 model User {
-  id            String               @id @default(cuid())
-  name          String?
-  email         String?              @unique
-  emailVerified DateTime?            @map("email_verified")
-  image         String?
-  accounts      Account[]
-  sessions      Session[]
-  order         Order[]
-  operations    FinancialOperation[]
-  absence       Absence[]
-  role          Role                 @default(USER)
-  member        Boolean              @default(true)
-  balance       Decimal              @default(0) @db.Decimal(6, 2)
-  faccaMember   FaccaMember?
+  id             String               @id @default(cuid())
+  name           String?
+  email          String?              @unique
+  emailVerified  DateTime?            @map("email_verified")
+  image          String?
+  accounts       Account[]
+  sessions       Session[]
+  order          Order[]
+  operations     FinancialOperation[]
+  absence        Absence[]
+  role           Role                 @default(USER)
+  member         Boolean              @default(true)
+  balance        Decimal              @default(0) @db.Decimal(6, 2)
+  faccaMember    FaccaMember?
+  refundRequests RefundRequest[]
 
   @@map("users")
 }
@@ -296,4 +297,32 @@ model FaccaExtra {
   createdAt   DateTime       @default(now())
 
   @@index([memberId])
+}
+
+enum BalanceTarget {
+  MP
+  FACCA
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Pedido de reembolso: a pessoa pagou algo do bolso e pede o valor de
+// volta no saldo do MP ou da FACCA. O gerente só aprova.
+model RefundRequest {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value        Decimal       @db.Decimal(8, 2)
+  description  String
+  target       BalanceTarget
+  status       RefundStatus  @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([status])
 }

@@ -50,6 +50,11 @@ describe("roteadores buscando o mac.txt", () => {
     expect(wrong.status).toBe(401);
     expect(wrong.headers.get("x-facca-erro")).toBe("token-desconhecido");
     expect((await post("")).headers.get("x-facca-erro")).toBe("sem-token");
+    expect(wrong.headers.get("www-authenticate")).toContain("Basic");
+    const basic = Buffer.from(`roteador:${created.token}`).toString("base64");
+    expect(
+      (await GET(new NextRequest(URL, { headers: { authorization: `Basic ${basic}` } }))).status,
+    ).toBe(200);
     // Sobras em volta do token (aspas, \r) não atrapalham
     expect((await post(`'${created.token}'\r`)).status).toBe(200);
     expect((await GET(new NextRequest(URL))).status).toBe(401);

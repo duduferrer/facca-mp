@@ -35,10 +35,12 @@ if [ ! -s "$TOKEN_FILE" ]; then
 fi
 TOKEN="$(tr -d ' \r\n' < "$TOKEN_FILE")"
 
-# O token vai no corpo do POST (não fica no endereço nem nos logs)
+# O token não fica no endereço nem nos logs.
 # -S mostra os cabeçalhos da resposta: em caso de erro o site diz o motivo em
 # X-Facca-Erro (sem-token ou token-desconhecido), que vai para o log.
-if ! OUT="$(wget -S -T 30 -O "$TMP" --post-data="token=$TOKEN" "$URL" 2>&1)"; then
+# O token vai no cabeçalho Authorization: o corpo de um POST feito pelo wget
+# do OpenWrt não chegava ao site (dava 401 com o token certo).
+if ! OUT="$(wget -S -T 30 -O "$TMP" --header="Authorization: Bearer $TOKEN" "$URL" 2>&1)"; then
   WHY="$(echo "$OUT" | grep -i -E 'x-facca-erro|error|bad address|not permitted|ssl' | tr -s ' \n' ' ')"
   log "falha ao buscar $URL: ${WHY:-sem resposta (internet?)}"
   exit 1

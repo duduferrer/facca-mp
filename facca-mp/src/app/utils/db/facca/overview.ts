@@ -3,17 +3,18 @@ import { db } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canManage } from "@/lib/roles";
 import {
+  memberBalance,
   memberYearFees,
   sumFees,
   todayInBrazil,
 } from "@/lib/faccaFees";
-import { getFeeMap } from "./shared";
 
 export interface OverviewMember {
   id: string;
   name: string;
   fees: (number | null)[]; // 12 meses; null = não cobra
   total: number;
+  balance: number; // saldo até hoje; negativo = deve
 }
 
 export interface FaccaOverview {
@@ -25,6 +26,8 @@ export interface FaccaOverview {
     name: string;
     fees: (number | null)[];
     total: number;
+    balance: number;
+    opening: { year: number; value: number } | null;
     absences: {
       id: string;
       beginDate: string;
@@ -50,10 +53,11 @@ export const getFaccaOverview = async (
       ? year
       : today.year;
 
-  const [members, feeMap] = await Promise.all([
+  const [members, feeRows] = await Promise.all([
     db.faccaMember.findMany({
       orderBy: { name: "asc" },
       include: {
+        opening: true,
         absences: {
           select: {
             id: true,
@@ -66,15 +70,31 @@ export const getFaccaOverview = async (
         },
       },
     }),
-    getFeeMap(y),
+    db.faccaMonthlyFee.findMany(),
   ]);
+  const feesByYear: Record<number, Record<number, number>> = {};
+  for (const row of feeRows) {
+    (feesByYear[row.year] ??= {})[row.month] = Number(row.value);
+  }
+  const feeMap = feesByYear[y] ?? {};
 
   members.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   let me: FaccaOverview["me"] = null;
   const list = members.map((member) => {
+    const approved = member.absences.filter((a) => a.status == "APPROVED");
+    const opening = member.opening
+      ? { year: member.opening.year, value: Number(member.opening.value) }
+      : null;
+    const balance = memberBalance({
+      member,
+      absences: approved,
+      feesByYear,
+      opening,
+      today,
+    });
     const months = memberYearFees({
       member,
-      absences: member.absences.filter((a) => a.status == "APPROVED"),
+      absences: approved,
       fees: feeMap,
       year: y,
       today,
@@ -87,6 +107,8 @@ export const getFaccaOverview = async (
         name: member.name,
         fees,
         total,
+        balance,
+        opening,
         absences: member.absences.map((a) => ({
           id: a.id,
           beginDate: a.beginDate.toISOString().slice(0, 10),
@@ -95,7 +117,7 @@ export const getFaccaOverview = async (
         })),
       };
     }
-    return { id: member.id, name: member.name, fees, total };
+    return { id: member.id, name: member.name, fees, total, balance };
   });
 
   return {

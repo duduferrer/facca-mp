@@ -12,6 +12,7 @@ export const metadata = { title: "FACCA" };
 export const dynamic = "force-dynamic";
 
 const money = (value: number | null) => (value === null ? "–" : BRL.format(value));
+const balanceClass = (value: number) => (value < 0 ? "text-red-600" : "");
 
 const FaccaPage = async ({
   searchParams,
@@ -67,6 +68,18 @@ const FaccaPage = async ({
       {me ? (
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-4">
+            <p className="text-sm text-secondary-foreground">Seu saldo hoje</p>
+            <p className={`mb-1 text-2xl font-bold ${balanceClass(me.balance)}`}>
+              {BRL.format(me.balance)}
+            </p>
+            <p className="mb-4 text-xs text-secondary-foreground">
+              {me.balance < 0
+                ? `Você deve ${BRL.format(-me.balance)}. Pague pelo Pix da FACCA no menu.`
+                : "Nada pendente."}
+              {me.opening
+                ? ` Inclui o saldo de ${BRL.format(me.opening.value)} trazido de ${me.opening.year - 1}.`
+                : ""}
+            </p>
             <h2 className="mb-2 font-semibold">
               Suas mensalidades em {year}
             </h2>
@@ -108,6 +121,7 @@ const FaccaPage = async ({
                     </th>
                   ))}
                   <th className="px-2 py-1 text-right">Total</th>
+                  <th className="px-2 py-1 text-right">Saldo hoje</th>
                 </tr>
               </thead>
               <tbody>
@@ -128,6 +142,11 @@ const FaccaPage = async ({
                     ))}
                     <td className="px-2 py-1 text-right">
                       {BRL.format(member.total)}
+                    </td>
+                    <td
+                      className={`px-2 py-1 text-right ${balanceClass(member.balance)}`}
+                    >
+                      {BRL.format(member.balance)}
                     </td>
                   </tr>
                 ))}

@@ -128,7 +128,7 @@ const MemberRow = ({
           <AlertDialogContent>
             <AlertDialogTitle>Apagar {member.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Os afastamentos desse membro também serão apagados. Para quem
+              Os afastamentos, pagamentos e o saldo inicial desse membro também serão apagados. Para quem
               saiu, prefira preencher o mês de saída.
             </AlertDialogDescription>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>

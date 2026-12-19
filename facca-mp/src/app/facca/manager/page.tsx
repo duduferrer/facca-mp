@@ -1,8 +1,20 @@
 import Link from "next/link";
-import { CalendarOffIcon, CoinsIcon, FileSpreadsheetIcon, UsersIcon } from "lucide-react";
+import {
+  CalendarOffIcon,
+  CoinsIcon,
+  FileSpreadsheetIcon,
+  FileUpIcon,
+  UsersIcon,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 const links = [
+  {
+    href: "/facca/manager/payments",
+    label: "Pagamentos",
+    description: "Importar o extrato do Nubank e lançar pagamentos",
+    icon: FileUpIcon,
+  },
   {
     href: "/facca/manager/members",
     label: "Membros",

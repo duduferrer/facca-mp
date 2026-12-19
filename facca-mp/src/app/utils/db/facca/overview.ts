@@ -5,6 +5,7 @@ import { canManage } from "@/lib/roles";
 import {
   memberBalance,
   memberYearFees,
+  roundMoney,
   sumFees,
   todayInBrazil,
 } from "@/lib/faccaFees";
@@ -28,6 +29,7 @@ export interface FaccaOverview {
     total: number;
     balance: number;
     opening: { year: number; value: number } | null;
+    payments: { id: string; date: string; value: number }[]; // do ano
     absences: {
       id: string;
       beginDate: string;
@@ -58,6 +60,10 @@ export const getFaccaOverview = async (
       orderBy: { name: "asc" },
       include: {
         opening: true,
+        payments: {
+          select: { id: true, date: true, value: true },
+          orderBy: { date: "desc" },
+        },
         absences: {
           select: {
             id: true,
@@ -85,11 +91,20 @@ export const getFaccaOverview = async (
     const opening = member.opening
       ? { year: member.opening.year, value: Number(member.opening.value) }
       : null;
+    // Pagamentos contam a partir do ano do saldo inicial (os anteriores já
+    // estão nele)
+    const startYear = opening?.year ?? 0;
+    const payments = roundMoney(
+      member.payments
+        .filter((p) => p.date.getUTCFullYear() >= startYear)
+        .reduce((sum, p) => sum + Number(p.value), 0),
+    );
     const balance = memberBalance({
       member,
       absences: approved,
       feesByYear,
       opening,
+      payments,
       today,
     });
     const months = memberYearFees({
@@ -109,6 +124,13 @@ export const getFaccaOverview = async (
         total,
         balance,
         opening,
+        payments: member.payments
+          .filter((p) => p.date.getUTCFullYear() == y)
+          .map((p) => ({
+            id: p.id,
+            date: p.date.toISOString().slice(0, 10),
+            value: Number(p.value),
+          })),
         absences: member.absences.map((a) => ({
           id: a.id,
           beginDate: a.beginDate.toISOString().slice(0, 10),

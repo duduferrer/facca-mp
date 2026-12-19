@@ -181,17 +181,19 @@ enum FaccaAbsenceStatus {
 
 // Membro da FACCA. Pode ou não ter conta no site (userId).
 model FaccaMember {
-  id          String         @id @default(cuid())
-  name        String         @unique
+  id          String           @id @default(cuid())
+  name        String           @unique
   // Primeiro e último mês em que paga mensalidade (dia 1 do mês).
   // Sem activeUntil = continua ativo.
-  activeFrom  DateTime       @db.Date
-  activeUntil DateTime?      @db.Date
-  userId      String?        @unique
-  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt   DateTime       @default(now())
+  activeFrom  DateTime         @db.Date
+  activeUntil DateTime?        @db.Date
+  userId      String?          @unique
+  user        User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
   absences    FaccaAbsence[]
   opening     FaccaOpening?
+  payments    FaccaPayment[]
+  payerNames  FaccaPayerName[]
 }
 
 // Afastamento (férias, licença etc.). Desconta da mensalidade os dias
@@ -230,4 +232,29 @@ model FaccaOpening {
   value       Decimal     @db.Decimal(8, 2)
   createdById String
   createdAt   DateTime    @default(now())
+}
+
+// Pagamento de mensalidade (Pix no extrato do Nubank ou lançado à mão).
+model FaccaPayment {
+  id          String      @id @default(cuid())
+  memberId    String
+  member      FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  date        DateTime    @db.Date
+  value       Decimal     @db.Decimal(8, 2)
+  payerName   String?
+  description String?
+  // Identificador da transação no extrato; evita lançar duas vezes
+  externalId  String?     @unique
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  @@index([memberId])
+}
+
+// Nome de quem paga no extrato → membro. Lembrado para as próximas
+// importações.
+model FaccaPayerName {
+  key      String      @id // nome normalizado
+  memberId String
+  member   FaccaMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
 }

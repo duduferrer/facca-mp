@@ -49,6 +49,7 @@ export const requestRefund = async (
     data: { userId: user.id, value: amount, description: text, target },
   });
   await notifyManagers({
+    kind: "refund",
     title: "Reembolso para aprovar",
     body: `${await firstNameOf(user.id)} pediu ${BRL.format(amount)} de reembolso (${target}).`,
     path: "/facca/manager/refunds",

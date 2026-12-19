@@ -145,29 +145,36 @@ model Session {
 }
 
 model User {
-  id                String               @id @default(cuid())
-  name              String?
-  email             String?              @unique
-  emailVerified     DateTime?            @map("email_verified")
-  image             String?
-  accounts          Account[]
-  sessions          Session[]
-  order             Order[]
-  operations        FinancialOperation[]
-  absence           Absence[]
-  role              Role                 @default(USER)
-  member            Boolean              @default(true)
-  balance           Decimal              @default(0) @db.Decimal(6, 2)
+  id                 String               @id @default(cuid())
+  name               String?
+  email              String?              @unique
+  emailVerified      DateTime?            @map("email_verified")
+  image              String?
+  accounts           Account[]
+  sessions           Session[]
+  order              Order[]
+  operations         FinancialOperation[]
+  absence            Absence[]
+  role               Role                 @default(USER)
+  member             Boolean              @default(true)
+  balance            Decimal              @default(0) @db.Decimal(6, 2)
   // Avisos de saldo (FACCA e MP). Ligados por padrão.
-  notifyEmail       Boolean              @default(true)
-  notifyPush        Boolean              @default(true)
-  // Gerente: push quando houver algo esperando aprovação (começa desligado)
-  notifyManagerPush Boolean              @default(false)
-  faccaMember       FaccaMember?
-  refundRequests    RefundRequest[]
-  payIntents        PayIntent[]
-  pushSubscriptions PushSubscription[]
-  macDevices        MacDevice[]
+  // Push ligado na conta (algum aparelho ativado)
+  notifyPush         Boolean              @default(true)
+  // Avisos de saldo, por tipo (ligados por padrão)
+  emailFacca         Boolean              @default(true)
+  emailMp            Boolean              @default(true)
+  pushFacca          Boolean              @default(true)
+  pushMp             Boolean              @default(true)
+  // Gerente: push quando houver algo esperando aprovação (desligados por padrão)
+  pushApproveAbsence Boolean              @default(false)
+  pushApproveRefund  Boolean              @default(false)
+  pushApproveMac     Boolean              @default(false)
+  faccaMember        FaccaMember?
+  refundRequests     RefundRequest[]
+  payIntents         PayIntent[]
+  pushSubscriptions  PushSubscription[]
+  macDevices         MacDevice[]
 
   @@map("users")
 }

@@ -39,14 +39,19 @@ export const savePushSubscription = async (sub: {
   return { ok: true };
 };
 
+// Tipos de aviso que a pessoa liga ou desliga no perfil.
+const USER_KEYS = ["emailFacca", "emailMp", "pushFacca", "pushMp"] as const;
+const MANAGER_KEYS = ["pushApproveAbsence", "pushApproveRefund", "pushApproveMac"] as const;
+export type NotificationKey = (typeof USER_KEYS)[number] | (typeof MANAGER_KEYS)[number];
+
 export interface NotificationPrefs {
-  email: boolean;
+  /** Push ativo na conta e quantos aparelhos recebem. */
   push: boolean;
   pushDevices: number;
   emailAvailable: boolean;
   pushAvailable: boolean;
   isManager: boolean;
-  managerPush: boolean;
+  types: Record<NotificationKey, boolean>;
 }
 
 export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null> => {
@@ -55,46 +60,56 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
   const dbUser = await db.user.findUniqueOrThrow({
     where: { id: user.id },
     select: {
-      notifyEmail: true,
       notifyPush: true,
-      notifyManagerPush: true,
+      emailFacca: true,
+      emailMp: true,
+      pushFacca: true,
+      pushMp: true,
+      pushApproveAbsence: true,
+      pushApproveRefund: true,
+      pushApproveMac: true,
       _count: { select: { pushSubscriptions: true } },
     },
   });
+  const isManager = roleHierarchy[user.role] >= roleHierarchy[MANAGER_ROLE];
   return {
-    email: dbUser.notifyEmail,
     push: dbUser.notifyPush,
     pushDevices: dbUser._count.pushSubscriptions,
     emailAvailable: emailConfigured(),
     pushAvailable: pushConfigured(),
-    isManager: roleHierarchy[user.role] >= roleHierarchy[MANAGER_ROLE],
-    managerPush: dbUser.notifyManagerPush,
+    isManager,
+    types: {
+      emailFacca: dbUser.emailFacca,
+      emailMp: dbUser.emailMp,
+      pushFacca: dbUser.pushFacca,
+      pushMp: dbUser.pushMp,
+      pushApproveAbsence: dbUser.pushApproveAbsence,
+      pushApproveRefund: dbUser.pushApproveRefund,
+      pushApproveMac: dbUser.pushApproveMac,
+    },
   };
 };
 
-/** Gerente: liga ou desliga o push de "tem algo para aprovar". */
-export const setMyManagerPush = async (on: boolean): Promise<Result> => {
-  const manager = await getManager();
-  if (!manager) return { ok: false, error: "Sem permissão." };
-  await db.user.update({ where: { id: manager.id }, data: { notifyManagerPush: !!on } });
+/** Liga ou desliga um tipo de aviso. Os de aprovação são só para gerentes. */
+export const setMyNotificationPref = async (key: NotificationKey, on: boolean): Promise<Result> => {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Faça login." };
+  const isUserKey = (USER_KEYS as readonly string[]).includes(key);
+  const isManagerKey = (MANAGER_KEYS as readonly string[]).includes(key);
+  if (!isUserKey && !isManagerKey) return { ok: false, error: "Opção inválida." };
+  if (isManagerKey && roleHierarchy[user.role] < roleHierarchy[MANAGER_ROLE]) {
+    return { ok: false, error: "Sem permissão." };
+  }
+  await db.user.update({ where: { id: user.id }, data: { [key]: !!on } });
   return { ok: true };
 };
 
-/** Liga ou desliga os avisos por email e por push. */
-export const setMyNotificationPrefs = async (prefs: {
-  email: boolean;
-  push: boolean;
-}): Promise<Result> => {
+/** Desliga as notificações push em todos os aparelhos da pessoa. */
+export const disableMyPush = async (): Promise<Result> => {
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "Faça login." };
-  await db.user.update({
-    where: { id: user.id },
-    data: { notifyEmail: !!prefs.email, notifyPush: !!prefs.push },
-  });
-  if (!prefs.push) {
-    await db.pushSubscription.deleteMany({ where: { userId: user.id } });
-    await db.user.update({ where: { id: user.id }, data: { notifyManagerPush: false } });
-  }
+  await db.pushSubscription.deleteMany({ where: { userId: user.id } });
+  await db.user.update({ where: { id: user.id }, data: { notifyPush: false } });
   return { ok: true };
 };
 
@@ -146,8 +161,11 @@ export const notifyBalances = async (
       id: true,
       name: true,
       email: true,
-      notifyEmail: true,
       notifyPush: true,
+      emailFacca: true,
+      emailMp: true,
+      pushFacca: true,
+      pushMp: true,
       pushSubscriptions: true,
     },
   });
@@ -170,7 +188,9 @@ export const notifyBalances = async (
       : null;
     const balance = BRL.format(person.balance);
     const firstName = (user.name ?? "").split(" ")[0] || "tudo bem";
-    if (user.notifyEmail && user.email) {
+    const wantsEmail = kind == "FACCA" ? user.emailFacca : user.emailMp;
+    const wantsPush = user.notifyPush && (kind == "FACCA" ? user.pushFacca : user.pushMp);
+    if (wantsEmail && user.email) {
       const { text, html } = balanceEmail({ name: firstName, area, balance, pix, siteUrl: siteUrl() });
       emails.push({
         to: user.email,
@@ -179,7 +199,7 @@ export const notifyBalances = async (
         html,
       });
     }
-    if (user.notifyPush) {
+    if (wantsPush) {
       for (const sub of user.pushSubscriptions) {
         pushes.push({
           target: sub,

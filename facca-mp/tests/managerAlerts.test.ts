@@ -11,8 +11,8 @@ import { createUser } from "./factories";
 import {
   getMyNotificationPrefs,
   savePushSubscription,
-  setMyManagerPush,
-  setMyNotificationPrefs,
+  disableMyPush,
+  setMyNotificationPref,
 } from "@/app/utils/db/notifications";
 import { requestRefund } from "@/app/utils/db/refunds";
 import { requestMyMacDevice } from "@/app/utils/db/macDevices";
@@ -55,10 +55,13 @@ describe("push para gerentes", () => {
   it("começa desligado; só gerente liga", async () => {
     const { boss, ana } = await setup();
     loginAs(boss.id);
-    expect(await getMyNotificationPrefs()).toMatchObject({ isManager: true, managerPush: false });
+    expect(await getMyNotificationPrefs()).toMatchObject({
+      isManager: true,
+      types: { pushApproveAbsence: false, pushApproveRefund: false, pushApproveMac: false },
+    });
     loginAs(ana.id);
-    expect(await getMyNotificationPrefs()).toMatchObject({ isManager: false, managerPush: false });
-    expect(await setMyManagerPush(true)).toEqual({ ok: false, error: "Sem permissão." });
+    expect(await getMyNotificationPrefs()).toMatchObject({ isManager: false });
+    expect(await setMyNotificationPref("pushApproveMac", true)).toEqual({ ok: false, error: "Sem permissão." });
 
     // Desligado: ninguém recebe
     await requestMyMacDevice("00:11:22:33:44:55", "");
@@ -68,7 +71,9 @@ describe("push para gerentes", () => {
   it("avisa só os gerentes que ligaram: dispositivo, reembolso e afastamento", async () => {
     const { boss, ana } = await setup();
     loginAs(boss.id);
-    expect(await setMyManagerPush(true)).toEqual({ ok: true });
+    for (const key of ["pushApproveAbsence", "pushApproveRefund", "pushApproveMac"] as const) {
+      expect(await setMyNotificationPref(key, true)).toEqual({ ok: true });
+    }
     await db.faccaMember.create({
       data: { name: "ANA SOUZA", activeFrom: new Date("2027-01-01"), userId: ana.id },
     });
@@ -90,18 +95,27 @@ describe("push para gerentes", () => {
     expect(sent[2].url).toMatch(/\/facca\/manager\/absences$/);
   });
 
-  it("desligar as notificações do aparelho desliga também o aviso de gerência", async () => {
-    const { boss } = await setup();
+  it("cada gerente escolhe os tipos; sem aparelho ativo não recebe", async () => {
+    const { boss, ana } = await setup();
     loginAs(boss.id);
-    await setMyManagerPush(true);
-    await setMyNotificationPrefs({ email: true, push: false });
-    expect(await getMyNotificationPrefs()).toMatchObject({ managerPush: false, pushDevices: 0 });
+    await setMyNotificationPref("pushApproveRefund", true);
+    loginAs(ana.id);
+    await requestMyMacDevice("00:11:22:33:44:55", "");
+    expect(sendNotification).not.toHaveBeenCalled();
+    await requestRefund(3, "Água", "MP");
+    expect(sentTo().map((s) => s.title)).toEqual(["Reembolso para aprovar"]);
+
+    loginAs(boss.id);
+    await disableMyPush();
+    loginAs(ana.id);
+    await requestRefund(4, "Pão", "MP");
+    expect(sendNotification).toHaveBeenCalledTimes(1);
   });
 
   it("se o push falhar, o pedido continua valendo", async () => {
     const { boss, ana } = await setup();
     loginAs(boss.id);
-    await setMyManagerPush(true);
+    await setMyNotificationPref("pushApproveRefund", true);
     sendNotification.mockRejectedValue(new Error("fora do ar"));
     loginAs(ana.id);
     expect(await requestRefund(5, "Pão", "MP")).toEqual({ ok: true });

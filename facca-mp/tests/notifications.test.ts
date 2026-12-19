@@ -13,7 +13,8 @@ import {
   getMyPix,
   notifyBalances,
   savePushSubscription,
-  setMyNotificationPrefs,
+  disableMyPush,
+  setMyNotificationPref,
 } from "@/app/utils/db/notifications";
 
 const sub = (n: number) => ({
@@ -48,16 +49,40 @@ const sentEmails = () =>
   fetchMock.mock.calls.flatMap(([, init]) => JSON.parse(init.body) as { to: string; text: string }[]);
 
 describe("preferências de aviso", () => {
-  it("vêm ligadas por padrão e a pessoa pode desligar", async () => {
+  it("vêm ligadas por padrão e a pessoa escolhe cada tipo", async () => {
     const ana = await createUser({ name: "Ana" });
     loginAs(ana.id);
-    expect(await getMyNotificationPrefs()).toMatchObject({ email: true, push: true, pushDevices: 0 });
+    expect(await getMyNotificationPrefs()).toMatchObject({
+      push: true,
+      pushDevices: 0,
+      isManager: false,
+      types: {
+        emailFacca: true,
+        emailMp: true,
+        pushFacca: true,
+        pushMp: true,
+        pushApproveAbsence: false,
+        pushApproveRefund: false,
+        pushApproveMac: false,
+      },
+    });
 
     expect(await savePushSubscription(sub(1))).toEqual({ ok: true });
     expect((await getMyNotificationPrefs())?.pushDevices).toBe(1);
 
-    await setMyNotificationPrefs({ email: false, push: false });
-    expect(await getMyNotificationPrefs()).toMatchObject({ email: false, push: false, pushDevices: 0 });
+    expect(await setMyNotificationPref("emailMp", false)).toEqual({ ok: true });
+    expect(await setMyNotificationPref("pushFacca", false)).toEqual({ ok: true });
+    expect(await setMyNotificationPref("pushApproveMac", true)).toEqual({ ok: false, error: "Sem permissão." });
+    expect(await setMyNotificationPref("role" as never, true)).toMatchObject({ ok: false });
+    expect((await getMyNotificationPrefs())?.types).toMatchObject({
+      emailFacca: true,
+      emailMp: false,
+      pushFacca: false,
+      pushMp: true,
+    });
+
+    await disableMyPush();
+    expect(await getMyNotificationPrefs()).toMatchObject({ push: false, pushDevices: 0 });
   });
 
   it("recusa inscrição inválida e quem não está logado", async () => {
@@ -73,6 +98,18 @@ describe("preferências de aviso", () => {
 });
 
 describe("avisar todos", () => {
+  it("respeita o tipo: sem email do MP, recebe o da FACCA; sem push da FACCA, recebe o do MP", async () => {
+    const boss = await createUser({ name: "Gerente", role: "MASTER", balance: 0 });
+    const ana = await createUser({ name: "Ana", email: "ana@x.com", balance: -5 });
+    loginAs(ana.id);
+    await savePushSubscription(sub(1));
+    await setMyNotificationPref("emailMp", false);
+    await setMyNotificationPref("pushFacca", false);
+    loginAs(boss.id);
+    expect(await notifyBalances("MP", true)).toMatchObject({ emails: 0, pushes: 1 });
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+  });
+
   it("só gerente pode avisar", async () => {
     const ana = await createUser({ name: "Ana" });
     loginAs(ana.id);
@@ -85,7 +122,7 @@ describe("avisar todos", () => {
     const ana = await createUser({ name: "Ana Souza", email: "ana@x.com", balance: -12.5 });
     await createUser({ name: "Bia", email: "bia@x.com", balance: 3 });
     const caio = await createUser({ name: "Caio", email: "caio@x.com", balance: -4 });
-    await db.user.update({ where: { id: caio.id }, data: { notifyEmail: false } });
+    await db.user.update({ where: { id: caio.id }, data: { emailMp: false } });
     loginAs(ana.id);
     await savePushSubscription(sub(1));
 

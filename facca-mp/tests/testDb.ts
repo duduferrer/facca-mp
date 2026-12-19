@@ -5,7 +5,7 @@ export const getTestDatabaseUrl = () => {
   if (!url) {
     throw new Error(
       "Defina TEST_DATABASE_URL com um banco Postgres só para testes " +
-        "(ex.: postgresql://postgres:postgres@localhost:5432/facca_test).",
+        "(ex.: postgresql://postgres@localhost:5432/facca_test).",
     );
   }
   const dbName = new URL(url).pathname.replace("/", "");

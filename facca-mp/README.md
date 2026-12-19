@@ -26,9 +26,9 @@ Os testes ficam em `tests/` e usam um banco Postgres **só para testes**, porque
 
 ```bash
 # com um Postgres local, por exemplo via Docker:
-docker run -d --name facca-test-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=facca_test -p 5432:5432 postgres:16
+docker run -d --name facca-test-db -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=facca_test -p 5432:5432 postgres:16
 
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/facca_test npm test
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/facca_test npm test
 ```
 
 No GitHub, os testes rodam sozinhos em cada PR e em cada push na `main` e na `develop` (`.github/workflows/tests.yml`).

@@ -35,12 +35,11 @@ if [ ! -s "$TOKEN_FILE" ]; then
 fi
 TOKEN="$(tr -d ' \r\n' < "$TOKEN_FILE")"
 
-# O token vai como senha (HTTP Basic) num GET. O wget do OpenWrt (uclient-fetch)
-# não tem --header nem -S, e o corpo de um POST feito por ele não chegava ao
-# site. No GET ele manda a senha sozinho depois do primeiro 401 do site.
-# O token não fica no endereço nem nos logs.
-if ! OUT="$(wget -T 30 -O "$TMP" --user=roteador --password="$TOKEN" "$URL" 2>&1)"; then
-  WHY="$(echo "$OUT" | grep -i -E 'error|bad address|not permitted|ssl|fail' | tr -s ' \n' ' ')"
+# O token vai no endereço (?token=...), por HTTPS. O wget do OpenWrt
+# (uclient-fetch) não tem --header, o corpo de um POST feito por ele não chega
+# ao site e a senha (--user/--password) também deu 401.
+if ! OUT="$(wget -T 30 -O "$TMP" "$URL?token=$TOKEN" 2>&1)"; then
+  WHY="$(echo "$OUT" | grep -i -E 'error|bad address|not permitted|ssl|fail' | tr -s ' \n' ' ' | sed "s/$TOKEN/TOKEN/g")"
   log "falha ao buscar $URL: ${WHY:-sem resposta (internet?)}"
   exit 1
 fi

@@ -1,4 +1,5 @@
 "use client";
+import { checkImage, openImageSearch } from "@/lib/imageSearch";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import createProductDB, { CreateProductI } from "@/app/utils/db/createProduct";
 import { Button } from "@/components/ui/button";
@@ -27,19 +28,20 @@ const CreateProduct = () => {
   useEffect(() => {
     setProfit(faccaPrice - cost);
   }, [cost, faccaPrice]);
-  const handleURLClick = () => {
-    navigator.clipboard.readText().then((text) => {
-      fetch(text).then((res) => {
-        res.blob().then((buff) => {
-          if (buff.type.startsWith("image/")) {
-            setUrlPhoto(text);
-            setNotValidImg(false);
-          } else {
-            setNotValidImg(true);
-          }
-        });
-      });
-    });
+  const handleURLClick = async () => {
+    // Confere carregando a imagem (funciona mesmo em sites que bloqueiam
+    // a leitura do arquivo)
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (await checkImage(text)) {
+        setUrlPhoto(text);
+        setNotValidImg(false);
+      } else {
+        setNotValidImg(true);
+      }
+    } catch {
+      setNotValidImg(true);
+    }
   };
 
   const handleCreateProduct = () => {
@@ -119,6 +121,14 @@ const CreateProduct = () => {
           variant={"outline"}
         >
           Colar URL Foto
+        </Button>
+        <Button
+          onClick={() => openImageSearch(name)}
+          className="mt-2 mx-auto flex"
+          variant={"outline"}
+          size="sm"
+        >
+          Buscar no Google
         </Button>
         {notValidImg ? (
           <p className="text-wrap text-sm">

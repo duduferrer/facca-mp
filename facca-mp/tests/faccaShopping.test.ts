@@ -122,3 +122,25 @@ describe("FACCA: lista de compras", () => {
     expect(await db.fACCAOperation.count()).toBe(0);
   });
 });
+
+describe("FACCA: foto do produto novo", () => {
+  it("salva a foto escolhida e recusa endereço que não é https", async () => {
+    const manager = await createUser({ role: "MASTER" });
+    loginAs(manager.id);
+    const category = await createCategory();
+    const line = (imageURL: string) => ({
+      name: "Bala",
+      quantity: 1,
+      total: 10,
+      isMP: true,
+      stockQuantity: 10,
+      newProduct: { name: "Bala", categoryId: category.id, sellPrice: 2, imageURL },
+    });
+    expect(await applyShoppingList([line("javascript:alert(1)")])).toMatchObject({ ok: false });
+    expect(await applyShoppingList([line("https://exemplo.com/bala.jpg")])).toMatchObject({
+      ok: true,
+    });
+    const product = await db.product.findFirstOrThrow({ where: { name: "Bala" } });
+    expect(product.imageURL).toBe("https://exemplo.com/bala.jpg");
+  });
+});

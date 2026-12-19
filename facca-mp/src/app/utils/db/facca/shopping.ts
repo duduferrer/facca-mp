@@ -3,6 +3,7 @@ import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { roundMoney } from "@/lib/faccaFees";
 import { bestProductMatch, ShoppingItem, slugify } from "@/lib/shoppingList";
+import { isImageLink } from "@/lib/imageSearch";
 import { cleanText } from "./shared";
 
 export interface ShoppingProduct {
@@ -54,7 +55,7 @@ export interface ShoppingLine {
   isMP: boolean;
   // Só para itens do MP:
   productId?: string; // produto que já existe
-  newProduct?: { name: string; categoryId: string; sellPrice: number };
+  newProduct?: { name: string; categoryId: string; sellPrice: number; imageURL?: string };
   stockQuantity?: number; // quantas unidades entram no estoque
   updateCost?: boolean; // atualiza o custo do produto com o desta compra
 }
@@ -89,6 +90,9 @@ export const applyShoppingList = async (
       const sell = Number(line.newProduct.sellPrice);
       if (!cleanText(line.newProduct.name, 120) || !Number.isFinite(sell) || sell <= 0) {
         return { ok: false, error: `Confira o produto novo "${line.name}".` };
+      }
+      if (line.newProduct.imageURL && !isImageLink(String(line.newProduct.imageURL))) {
+        return { ok: false, error: `Endereço da foto inválido em "${line.newProduct.name}".` };
       }
       if (!line.newProduct.categoryId) {
         return { ok: false, error: `Escolha a categoria de "${line.newProduct.name}".` };
@@ -130,6 +134,9 @@ export const applyShoppingList = async (
               sellPrice: roundMoney(Number(line.newProduct.sellPrice)),
               stock: units,
               barcode: "",
+              imageURL: line.newProduct.imageURL
+                ? String(line.newProduct.imageURL).trim()
+                : null,
             },
           });
           created++;

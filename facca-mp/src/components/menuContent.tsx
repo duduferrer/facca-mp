@@ -10,7 +10,6 @@ import {
   LogInIcon,
   LogOutIcon,
   MoonIcon,
-  SheetIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   WifiIcon,
@@ -27,6 +26,7 @@ import { CartContext } from "@/app/providers/cartProvider";
 import Link from "next/link";
 import PaymentQrCode from "./ui/paymentQrCode";
 import PayForSomeone from "./payForSomeone";
+import InstallAppButton from "./installAppButton";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
 import { getMyFaccaBalance } from "@/app/utils/db/debtorsList";
@@ -186,17 +186,6 @@ const MenuContent = () => {
                 </Button>
               </Link>
             </SheetClose>
-            <SheetClose asChild>
-              <Link
-                href={
-                  "https://docs.google.com/spreadsheets/d/1_qWFPbSwYVTczaZXwCXFwA4WePTeNJ8x9lRDaVxqWCI/edit?gid=0#gid=0"
-                }
-              >
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <SheetIcon className="mr-2" /> FACCA - VISUALIZAÇÃO
-                </Button>
-              </Link>
-            </SheetClose>
 
             <Button
               className="w-full mb-2"
@@ -247,6 +236,7 @@ const MenuContent = () => {
                 </Button>
               </Link>
             </SheetClose>
+            <InstallAppButton />
             <SheetClose asChild>
               <Link href={"/mp/dispositivos"}>
                 <Button className="w-full mb-2" variant={"outline"}>

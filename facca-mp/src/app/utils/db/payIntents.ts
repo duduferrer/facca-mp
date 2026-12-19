@@ -26,38 +26,77 @@ export interface PayTargets {
 export const getPayTargets = async (kind: Kind): Promise<PayTargets | null> => {
   const user = await getBetaUser();
   if (!user || (kind != "MP" && kind != "FACCA")) return null;
+  // Última pessoa: a salva ao escolher; se não houver, a do último Pix gerado
+  const saved = await db.user.findUnique({
+    where: { id: user.id },
+    select: { payLastMp: true, payLastFacca: true },
+  });
   const last = await db.payIntent.findFirst({
     where: { payerUserId: user.id, kind },
     orderBy: { createdAt: "desc" },
   });
+  const pickLast = (targets: PayTarget[], ...ids: (string | null | undefined)[]) =>
+    ids.find((id) => id && targets.some((t) => t.id == id)) ?? null;
   if (kind == "MP") {
     const users = await db.user.findMany({
       select: { id: true, name: true, email: true, balance: true },
     });
     const me = users.find((u) => u.id == user.id);
+    const targets = users
+      .filter((u) => u.id != user.id)
+      .map((u) => ({
+        id: u.id,
+        name: u.name ?? u.email?.split("@")[0] ?? "Sem nome",
+        debt: Math.max(0, roundMoney(-Number(u.balance))),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     return {
-      targets: users
-        .filter((u) => u.id != user.id)
-        .map((u) => ({
-          id: u.id,
-          name: u.name ?? u.email?.split("@")[0] ?? "Sem nome",
-          debt: Math.max(0, roundMoney(-Number(u.balance))),
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
-      lastTargetId: last?.targetUserId ?? null,
+      targets,
+      lastTargetId: pickLast(targets, saved?.payLastMp, last?.targetUserId),
       myDebt: Math.max(0, roundMoney(-Number(me?.balance ?? 0))),
     };
   }
   const balances = await allFaccaBalances();
   const me = balances.find((m) => m.userId == user.id);
+  const targets = balances
+    .filter((m) => m.userId != user.id)
+    .map((m) => ({ id: m.id, name: m.name, debt: Math.max(0, roundMoney(-m.balance)) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   return {
-    targets: balances
-      .filter((m) => m.userId != user.id)
-      .map((m) => ({ id: m.id, name: m.name, debt: Math.max(0, roundMoney(-m.balance)) }))
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
-    lastTargetId: last?.targetMemberId ?? null,
+    targets,
+    lastTargetId: pickLast(targets, saved?.payLastFacca, last?.targetMemberId),
     myDebt: Math.max(0, roundMoney(-(me?.balance ?? 0))),
   };
+};
+
+/**
+ * Guarda na conta a pessoa escolhida em "Pagar para alguém", logo ao
+ * escolher, para ela já vir marcada na próxima vez (em qualquer aparelho).
+ * targetId vazio apaga a escolha.
+ */
+export const rememberPayTarget = async (
+  kind: Kind,
+  targetId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> => {
+  const user = await getBetaUser();
+  if (!user) return { ok: false, error: "Faça login." };
+  if (kind != "MP" && kind != "FACCA") return { ok: false, error: "Opção inválida." };
+  const id = String(targetId ?? "");
+  if (id) {
+    const exists =
+      kind == "MP"
+        ? id != user.id && !!(await db.user.findUnique({ where: { id }, select: { id: true } }))
+        : !!(await db.faccaMember.findFirst({
+            where: { id, OR: [{ userId: null }, { userId: { not: user.id } }] },
+            select: { id: true },
+          }));
+    if (!exists) return { ok: false, error: "Pessoa não encontrada." };
+  }
+  await db.user.update({
+    where: { id: user.id },
+    data: kind == "MP" ? { payLastMp: id || null } : { payLastFacca: id || null },
+  });
+  return { ok: true };
 };
 
 /**
@@ -90,6 +129,10 @@ export const createPayIntent = async (
       value: amount,
       ownValue,
     },
+  });
+  await db.user.update({
+    where: { id: user.id },
+    data: kind == "MP" ? { payLastMp: target.id } : { payLastFacca: target.id },
   });
   return { ok: true, total: roundMoney(amount + ownValue) };
 };

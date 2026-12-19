@@ -65,3 +65,32 @@ describe("versão beta", () => {
     expect(await getBetaSettings()).toBeUndefined();
   });
 });
+
+describe("avisar todos com o beta fechado", () => {
+  it("só gerentes e beta testers recebem", async () => {
+    const { vi } = await import("vitest");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM", "FACCA <avisos@exemplo.com>");
+    vi.stubEnv("NEXT_PUBLIC_PIX_KEY", "mp@exemplo.com");
+    vi.stubEnv("NEXT_PUBLIC_PIX_NAME", "Marketplace");
+    vi.stubEnv("NEXT_PUBLIC_PIX_CITY", "Belo Horizonte");
+    try {
+      const boss = await createUser({ name: "Gerente", role: "MASTER", email: "g@x.com", balance: -1 });
+      const ana = await createUser({ name: "Ana", email: "ana@x.com", balance: -2 });
+      await createUser({ name: "Bia", email: "bia@x.com", balance: -3 });
+      loginAs(boss.id);
+      await setUserBetaTester(ana.id, true);
+      const { notifyBalances } = await import("@/app/utils/db/notifications");
+      expect(await notifyBalances("MP", true)).toMatchObject({ ok: true, people: 2, emails: 2 });
+      const to = fetchMock.mock.calls.flatMap(([, init]) =>
+        (JSON.parse(init.body) as { to: string }[]).map((m) => m.to),
+      );
+      expect(to.sort()).toEqual(["ana@x.com", "g@x.com"]);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+});

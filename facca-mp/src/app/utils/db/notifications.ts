@@ -1,5 +1,5 @@
 "use server";
-import { getBetaUser } from "@/lib/beta";
+import { getBetaUser, isBetaOpen } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
 import {
@@ -167,10 +167,20 @@ export const notifyBalances = async (
       emailMp: true,
       pushFacca: true,
       pushMp: true,
+      role: true,
+      betaTester: true,
       pushSubscriptions: true,
     },
   });
-  const byId = new Map(users.map((u) => [u.id, u]));
+  // Enquanto o beta não foi liberado, só gerentes e beta testers recebem
+  const betaOpen = await isBetaOpen();
+  const byId = new Map(
+    users
+      .filter(
+        (u) => betaOpen || u.betaTester || roleHierarchy[u.role] >= roleHierarchy[MANAGER_ROLE],
+      )
+      .map((u) => [u.id, u]),
+  );
   const area = kind == "FACCA" ? "FACCA" : "Marketplace";
   const pixPage = `${siteUrl()}/pix/${kind == "FACCA" ? "facca" : "mp"}`;
 
@@ -227,7 +237,7 @@ export const notifyBalances = async (
   if (emailResult.failed) warnings.push(`${emailResult.failed} email(s) não foram aceitos pelo Resend.`);
   return {
     ok: true,
-    people: people.length,
+    people: [...people].filter((p) => byId.has(p.userId)).length,
     emails: emailResult.sent,
     pushes: pushResult.sent,
     warnings,

@@ -1,0 +1,55 @@
+import {
+  ArrowRightLeftIcon,
+  CircleDollarSignIcon,
+  FileUpIcon,
+  HandCoinsIcon,
+  PackageIcon,
+  ReceiptTextIcon,
+  UsersIcon,
+} from "lucide-react";
+
+// Atalhos do menu de gerente, usados no menu lateral e na página /manager
+export const managerLinks = [
+  {
+    href: "/manager/debts",
+    label: "Quem deve",
+    description: "Lista de quem está com saldo negativo",
+    icon: HandCoinsIcon,
+  },
+  {
+    href: "/manager/import",
+    label: "Importar extrato",
+    description: "Lança os pagamentos do extrato no saldo de cada um",
+    icon: FileUpIcon,
+  },
+  {
+    href: "/manager/balance",
+    label: "Saldo",
+    description: "Adicionar ou remover saldo de usuários e do FACCA",
+    icon: CircleDollarSignIcon,
+  },
+  {
+    href: "/manager/purchases",
+    label: "Compras",
+    description: "Ver e apagar compras de um usuário",
+    icon: ReceiptTextIcon,
+  },
+  {
+    href: "/manager/products",
+    label: "Produtos",
+    description: "Cadastrar e editar produtos e estoque",
+    icon: PackageIcon,
+  },
+  {
+    href: "/manager/users",
+    label: "Usuários",
+    description: "Editar nome, foto, tipo e se é membro",
+    icon: UsersIcon,
+  },
+  {
+    href: "/manager/merge",
+    label: "Juntar contas",
+    description: "Junta contas Google da mesma pessoa numa conta base",
+    icon: ArrowRightLeftIcon,
+  },
+];

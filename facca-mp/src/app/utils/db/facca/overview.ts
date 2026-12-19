@@ -1,5 +1,5 @@
 "use server";
-import { getCurrentUser } from "@/lib/auth";
+import { getBetaUser } from "@/lib/beta";
 import { canManage } from "@/lib/roles";
 import { memberYearFees, sumFees, todayInBrazil } from "@/lib/faccaFees";
 import {
@@ -48,7 +48,7 @@ export interface FaccaOverview {
 export const getFaccaOverview = async (
   year?: number,
 ): Promise<FaccaOverview | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const today = todayInBrazil();
   const y =

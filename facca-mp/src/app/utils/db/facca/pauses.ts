@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getManager } from "@/lib/auth";
 import { formatDay, parseDay, todayInBrazil } from "@/lib/faccaFees";
 import { ActionResult, cleanText } from "./shared";
 
@@ -48,7 +49,7 @@ const closePause = async (pauseId: string, beginDate: Date) => {
 
 /** O próprio membro informa que voltou. A mensalidade volta a contar hoje. */
 export const returnFromMyPause = async (): Promise<ActionResult> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const pause = await db.faccaPause.findFirst({
     where: { endDate: null, member: { userId: user.id } },
@@ -56,6 +57,17 @@ export const returnFromMyPause = async (): Promise<ActionResult> => {
   if (!pause) return { ok: false, error: "Você não está afastado." };
   await closePause(pause.id, pause.beginDate);
   return { ok: true };
+};
+
+/** Afastamento longo em aberto de quem está logado (para o aviso com "Voltei"). */
+export const getMyOpenPause = async (): Promise<{ since: string } | null> => {
+  const user = await getBetaUser();
+  if (!user) return null;
+  const pause = await db.faccaPause.findFirst({
+    where: { endDate: null, member: { userId: user.id } },
+    orderBy: { beginDate: "desc" },
+  });
+  return pause ? { since: pause.beginDate.toISOString().slice(0, 10) } : null;
 };
 
 /** Gerente encerra o afastamento de um membro. */

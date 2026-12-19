@@ -1,8 +1,9 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import { firstNameOf, notifyManagers } from "@/lib/managerAlerts";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getManager } from "@/lib/auth";
 import { roundMoney, todayInBrazil } from "@/lib/faccaFees";
 import { cleanText } from "./facca/shared";
 
@@ -25,7 +26,7 @@ export const requestRefund = async (
   description: string,
   target: "MP" | "FACCA",
 ): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const amount = roundMoney(Number(value));
   if (!Number.isFinite(amount) || amount <= 0 || amount > 9999.99) {
@@ -87,7 +88,7 @@ const toItem = (r: {
 
 /** Pedidos de reembolso da própria pessoa. */
 export const getMyRefunds = async (): Promise<RefundItem[] | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const refunds = await db.refundRequest.findMany({
     where: { userId: user.id },

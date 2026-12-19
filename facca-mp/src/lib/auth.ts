@@ -17,7 +17,7 @@ export const getCurrentUser = async () => {
   if (!userId) return null;
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, member: true },
+    select: { id: true, role: true, member: true, betaTester: true },
   });
   return user;
 };

@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getManager } from "@/lib/auth";
 import { ActionResult, cleanText, parseRange } from "./shared";
 import { notifyManagers } from "@/lib/managerAlerts";
 
@@ -10,7 +11,7 @@ export const registerMyAbsence = async (
   end: string,
   observation?: string,
 ): Promise<ActionResult> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const member = await db.faccaMember.findUnique({ where: { userId: user.id } });
   if (!member) {
@@ -43,7 +44,7 @@ export const registerMyAbsence = async (
 
 /** O membro apaga um afastamento seu. */
 export const deleteMyAbsence = async (id: string): Promise<ActionResult> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const { count } = await db.faccaAbsence.deleteMany({
     where: { id, member: { userId: user.id } },

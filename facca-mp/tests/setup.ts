@@ -19,6 +19,10 @@ beforeEach(async () => {
   loginAs(null);
   const { resetDb } = await import("./factories");
   await resetDb();
+  // Os testes das funções novas rodam com o beta liberado; tests/beta.test.ts
+  // testa o beta fechado.
+  const { db } = await import("@/lib/prisma");
+  await db.appSetting.create({ data: { key: "betaOpen", value: "true" } });
 });
 
 afterAll(async () => {

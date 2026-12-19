@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser, isBetaOpen } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
+import { getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
 import {
   balanceEmail,
   emailConfigured,
@@ -22,7 +23,7 @@ export const savePushSubscription = async (sub: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const endpoint = String(sub?.endpoint ?? "");
   const p256dh = String(sub?.keys?.p256dh ?? "");
@@ -55,7 +56,7 @@ export interface NotificationPrefs {
 }
 
 export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const dbUser = await db.user.findUniqueOrThrow({
     where: { id: user.id },
@@ -92,7 +93,7 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
 
 /** Liga ou desliga um tipo de aviso. Os de aprovação são só para gerentes. */
 export const setMyNotificationPref = async (key: NotificationKey, on: boolean): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const isUserKey = (USER_KEYS as readonly string[]).includes(key);
   const isManagerKey = (MANAGER_KEYS as readonly string[]).includes(key);
@@ -106,7 +107,7 @@ export const setMyNotificationPref = async (key: NotificationKey, on: boolean): 
 
 /** Desliga as notificações push em todos os aparelhos da pessoa. */
 export const disableMyPush = async (): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   await db.pushSubscription.deleteMany({ where: { userId: user.id } });
   await db.user.update({ where: { id: user.id }, data: { notifyPush: false } });
@@ -166,10 +167,20 @@ export const notifyBalances = async (
       emailMp: true,
       pushFacca: true,
       pushMp: true,
+      role: true,
+      betaTester: true,
       pushSubscriptions: true,
     },
   });
-  const byId = new Map(users.map((u) => [u.id, u]));
+  // Enquanto o beta não foi liberado, só gerentes e beta testers recebem
+  const betaOpen = await isBetaOpen();
+  const byId = new Map(
+    users
+      .filter(
+        (u) => betaOpen || u.betaTester || roleHierarchy[u.role] >= roleHierarchy[MANAGER_ROLE],
+      )
+      .map((u) => [u.id, u]),
+  );
   const area = kind == "FACCA" ? "FACCA" : "Marketplace";
   const pixPage = `${siteUrl()}/pix/${kind == "FACCA" ? "facca" : "mp"}`;
 
@@ -226,7 +237,7 @@ export const notifyBalances = async (
   if (emailResult.failed) warnings.push(`${emailResult.failed} email(s) não foram aceitos pelo Resend.`);
   return {
     ok: true,
-    people: people.length,
+    people: [...people].filter((p) => byId.has(p.userId)).length,
     emails: emailResult.sent,
     pushes: pushResult.sent,
     warnings,
@@ -237,7 +248,7 @@ export const notifyBalances = async (
 export const getMyPix = async (
   kind: "MP" | "FACCA",
 ): Promise<{ pix: string | null; debt: number } | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   if (kind == "FACCA") {
     const balance = (await allFaccaBalances()).find((m) => m.userId == user.id)?.balance ?? 0;

@@ -30,6 +30,7 @@ import InstallAppButton from "./installAppButton";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
 import { getMyFaccaBalance } from "@/app/utils/db/debtorsList";
+import { getMyBetaAccess } from "@/app/utils/db/beta";
 
 const MenuContent = () => {
   const { setProducts, products } = useContext(CartContext);
@@ -39,6 +40,8 @@ const MenuContent = () => {
   const [faccaBalance, setFaccaBalance] = useState<number | null>();
   const [amount, setAmount] = useState("");
   const [userId, setUserId] = useState("");
+  // Funções novas (beta): só para gerentes e beta testers, até liberar para todos
+  const [beta, setBeta] = useState(false);
   const handleLoginClick = async () => {
     await signIn();
   };
@@ -70,7 +73,10 @@ const MenuContent = () => {
 
   useEffect(() => {
     if (status == "authenticated") {
-      getMyFaccaBalance().then(setFaccaBalance);
+      getMyBetaAccess().then((on) => {
+        setBeta(on);
+        if (on) getMyFaccaBalance().then(setFaccaBalance);
+      });
     }
   }, [status]);
 
@@ -125,7 +131,7 @@ const MenuContent = () => {
                   Saldo MP:{" "}
                   <span className="font-semibold text-lg">{balance}</span>
                 </p>
-                {faccaBalance !== undefined && faccaBalance !== null ? (
+                {beta && faccaBalance !== undefined && faccaBalance !== null ? (
                   <p>
                     Saldo FACCA:{" "}
                     <span
@@ -172,20 +178,26 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
-            <SheetClose asChild>
-              <Link href={"/facca"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <LandmarkIcon className="mr-2" /> FACCA
-                </Button>
-              </Link>
-            </SheetClose>
-            <SheetClose asChild>
-              <Link href={"/facca/devedores"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <ListOrderedIcon className="mr-2" /> Quem deve
-                </Button>
-              </Link>
-            </SheetClose>
+            {beta ? (
+              <>
+                <SheetClose asChild>
+                  <Link href={"/facca"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <LandmarkIcon className="mr-2" /> FACCA
+                    </Button>
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link href={"/facca/devedores"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <ListOrderedIcon className="mr-2" /> Quem deve
+                    </Button>
+                  </Link>
+                </SheetClose>
+              </>
+            ) : (
+              <></>
+            )}
 
             <Button
               className="w-full mb-2"
@@ -204,53 +216,69 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
-            {paymentVisible ? <PayForSomeone kind="MP" userId={userId} /> : <></>}
-            <Button
-              className="w-full mb-2"
-              variant={"outline"}
-              onClick={handleFaccaPaymentClick}
-            >
-              <HandCoinsIcon className="mr-2" /> Pagar FACCA
-            </Button>
-            {faccaPaymentVisible ? (
-              <PaymentQrCode
-                // Membro devendo: Pix já com o valor. Senão, Pix sem valor.
-                pix={generatePixFacca(
-                  faccaBalance && faccaBalance < 0 ? String(-faccaBalance) : undefined,
-                )}
-                title={
-                  faccaBalance && faccaBalance < 0
-                    ? `Pix da FACCA: ${BRL.format(-faccaBalance)}`
-                    : "Pix da FACCA (digite o valor no app do banco)"
-                }
-                emptyMessage="Pix da FACCA não configurado"
-              />
+            {beta && paymentVisible ? (
+              <PayForSomeone kind="MP" userId={userId} />
             ) : (
               <></>
             )}
-            {faccaPaymentVisible ? <PayForSomeone kind="FACCA" userId={userId} /> : <></>}
-            <SheetClose asChild>
-              <Link href={"/facca/transferir"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <ArrowLeftRightIcon className="mr-2" /> Transferir saldo
+            {beta ? (
+              <>
+                <Button
+                  className="w-full mb-2"
+                  variant={"outline"}
+                  onClick={handleFaccaPaymentClick}
+                >
+                  <HandCoinsIcon className="mr-2" /> Pagar FACCA
                 </Button>
-              </Link>
-            </SheetClose>
+                {faccaPaymentVisible ? (
+                  <PaymentQrCode
+                    // Membro devendo: Pix já com o valor. Senão, Pix sem valor.
+                    pix={generatePixFacca(
+                      faccaBalance && faccaBalance < 0
+                        ? String(-faccaBalance)
+                        : undefined,
+                    )}
+                    title={
+                      faccaBalance && faccaBalance < 0
+                        ? `Pix da FACCA: ${BRL.format(-faccaBalance)}`
+                        : "Pix da FACCA (digite o valor no app do banco)"
+                    }
+                    emptyMessage="Pix da FACCA não configurado"
+                  />
+                ) : (
+                  <></>
+                )}
+                {faccaPaymentVisible ? (
+                  <PayForSomeone kind="FACCA" userId={userId} />
+                ) : (
+                  <></>
+                )}
+                <SheetClose asChild>
+                  <Link href={"/facca/transferir"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <ArrowLeftRightIcon className="mr-2" /> Transferir saldo
+                    </Button>
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link href={"/mp/dispositivos"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <WifiIcon className="mr-2" /> Meus dispositivos (Wi-Fi)
+                    </Button>
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link href={"/facca/reembolso"}>
+                    <Button className="w-full mb-2" variant={"outline"}>
+                      <ReceiptIcon className="mr-2" /> Reembolso
+                    </Button>
+                  </Link>
+                </SheetClose>
+              </>
+            ) : (
+              <></>
+            )}
             <InstallAppButton />
-            <SheetClose asChild>
-              <Link href={"/mp/dispositivos"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <WifiIcon className="mr-2" /> Meus dispositivos (Wi-Fi)
-                </Button>
-              </Link>
-            </SheetClose>
-            <SheetClose asChild>
-              <Link href={"/facca/reembolso"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <ReceiptIcon className="mr-2" /> Reembolso
-                </Button>
-              </Link>
-            </SheetClose>
             <Button
               className="w-full mb-2"
               variant={"outline"}

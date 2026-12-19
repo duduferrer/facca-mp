@@ -1,6 +1,6 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
 import { roundMoney, todayInBrazil } from "@/lib/faccaFees";
 import { allFaccaBalances } from "./facca/balances";
 
@@ -17,7 +17,7 @@ export const transferBalance = async (
   from: "MP" | "FACCA",
   value: number,
 ): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const amount = roundMoney(Number(value));
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -103,7 +103,7 @@ export const transferBalance = async (
 export const getMyBalances = async (): Promise<
   { mp: number; facca: number | null } | null
 > => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const [dbUser, balances] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { balance: true } }),

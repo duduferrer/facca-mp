@@ -159,6 +159,8 @@ model User {
   member             Boolean              @default(true)
   balance            Decimal              @default(0) @db.Decimal(6, 2)
   // Avisos de saldo (FACCA e MP). Ligados por padrão.
+  // Vê as funções em teste (beta) antes de todos
+  betaTester         Boolean              @default(false)
   // Push ligado na conta (algum aparelho ativado)
   notifyPush         Boolean              @default(true)
   // Avisos de saldo, por tipo (ligados por padrão)
@@ -410,4 +412,11 @@ model MacRouter {
   lastFetchAt DateTime?
   lastHash    String? // sha256 do mac.txt entregue na última busca
   createdAt   DateTime  @default(now())
+}
+
+// Configurações gerais do site (ex.: "betaOpen" = versão beta liberada para todos).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

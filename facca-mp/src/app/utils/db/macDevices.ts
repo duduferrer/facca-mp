@@ -1,6 +1,7 @@
 "use server";
+import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
-import { getCurrentUser, getManager } from "@/lib/auth";
+import { getManager } from "@/lib/auth";
 import { isRandomMac, normalizeMac, parseMacImport } from "@/lib/mac";
 import { approvedMacTxt, newRouterToken, sha256 } from "@/lib/macTxt";
 import { notifyManagers } from "@/lib/managerAlerts";
@@ -75,7 +76,7 @@ const myDevicesWhere = async (userId: string) => {
 };
 
 export const getMyMacDevices = async (): Promise<MacDeviceItem[] | null> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return null;
   const devices = await db.macDevice.findMany({
     where: await myDevicesWhere(user.id),
@@ -86,7 +87,7 @@ export const getMyMacDevices = async (): Promise<MacDeviceItem[] | null> => {
 
 /** A pessoa cadastra um dispositivo; fica esperando o gerente aprovar. */
 export const requestMyMacDevice = async (rawMac: string, label: string): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const mac = normalizeMac(rawMac);
   if (!mac) return { ok: false, error: "MAC inválido. Use o formato AA:BB:CC:DD:EE:FF." };
@@ -128,7 +129,7 @@ export const requestMyMacDevice = async (rawMac: string, label: string): Promise
 
 /** A pessoa tira um dispositivo seu da lista. */
 export const removeMyMacDevice = async (id: string): Promise<Result> => {
-  const user = await getCurrentUser();
+  const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
   const { count } = await db.macDevice.deleteMany({
     where: { AND: [{ id }, await myDevicesWhere(user.id)] },

@@ -6,6 +6,7 @@ import {
   deleteFaccaPause,
   endFaccaPause,
   getFaccaPauses,
+  getMyOpenPause,
   returnFromMyPause,
   startFaccaPause,
 } from "@/app/utils/db/facca/pauses";
@@ -53,8 +54,11 @@ describe("FACCA: afastamento longo", () => {
     expect(overview?.me?.pausedSince).toBe(`${t.year}-01-01`);
     expect(overview?.me?.balance).toBe(0);
     expect(overview?.me?.fees.every((f) => f === null || f === 0)).toBe(true);
+    // Aviso com "Voltei" na home do /mp
+    expect(await getMyOpenPause()).toEqual({ since: `${t.year}-01-01` });
 
     expect(await returnFromMyPause()).toEqual({ ok: true });
+    expect(await getMyOpenPause()).toBeNull();
     expect(await returnFromMyPause()).toMatchObject({ ok: false });
     overview = await getFaccaOverview(t.year);
     expect(overview?.me?.pausedSince).toBeNull();

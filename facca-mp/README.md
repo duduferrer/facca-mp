@@ -20,6 +20,19 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
+## Testes
+
+Os testes ficam em `tests/` e usam um banco Postgres **só para testes**, porque eles apagam todos os dados antes de cada teste. Por segurança, eles só rodam com `TEST_DATABASE_URL` e o nome do banco precisa conter `test`.
+
+```bash
+# com um Postgres local, por exemplo via Docker:
+docker run -d --name facca-test-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=facca_test -p 5432:5432 postgres:16
+
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/facca_test npm test
+```
+
+No GitHub, os testes rodam sozinhos em cada PR e em cada push na `main` e na `develop` (`.github/workflows/tests.yml`).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

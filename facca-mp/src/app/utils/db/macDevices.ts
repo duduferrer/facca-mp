@@ -1,0 +1,325 @@
+"use server";
+import { db } from "@/lib/prisma";
+import { getCurrentUser, getManager } from "@/lib/auth";
+import { buildMacTxt, isRandomMac, normalizeMac, parseMacImport } from "@/lib/mac";
+
+type Result = { ok: true } | { ok: false; error: string };
+
+/** Compara nomes sem acento, caixa ou espaços extras. */
+const nameKey = (name: string) =>
+  name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+
+/** Membro da FACCA com esse nome (para agrupar), se houver. */
+const findMemberByName = async (name: string) => {
+  const key = nameKey(name);
+  if (!key) return null;
+  const members = await db.faccaMember.findMany({ select: { id: true, name: true } });
+  return members.find((m) => nameKey(m.name) == key) ?? null;
+};
+
+/** Grupo de uma pessoa: o membro da FACCA, ou o nome quando não está ligado a um membro. */
+const groupKey = (d: { memberId: string | null; ownerName: string }) =>
+  d.memberId ? "m:" + d.memberId : "n:" + nameKey(d.ownerName);
+
+const groupWhere = (key: string) =>
+  key.startsWith("m:") ? { memberId: key.slice(2) } : null;
+
+export interface MacDeviceItem {
+  id: string;
+  userId: string | null;
+  ownerName: string;
+  label: string;
+  mac: string;
+  random: boolean;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  createdAt: string;
+}
+
+const toItem = (d: {
+  id: string;
+  userId: string | null;
+  ownerName: string;
+  label: string;
+  mac: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  createdAt: Date;
+}): MacDeviceItem => ({
+  id: d.id,
+  userId: d.userId,
+  ownerName: d.ownerName,
+  label: d.label,
+  mac: d.mac,
+  random: isRandomMac(d.mac),
+  status: d.status,
+  createdAt: d.createdAt.toISOString().slice(0, 10),
+});
+
+const cleanLabel = (label: string) => String(label ?? "").trim().slice(0, 60);
+
+// ---------- Pessoa ----------
+
+/** Dispositivos da pessoa: os dela e os do membro da FACCA ligado à conta. */
+const myDevicesWhere = async (userId: string) => {
+  const member = await db.faccaMember.findUnique({ where: { userId }, select: { id: true } });
+  return member ? { OR: [{ userId }, { memberId: member.id }] } : { userId };
+};
+
+export const getMyMacDevices = async (): Promise<MacDeviceItem[] | null> => {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const devices = await db.macDevice.findMany({
+    where: await myDevicesWhere(user.id),
+    orderBy: { createdAt: "asc" },
+  });
+  return devices.map(toItem);
+};
+
+/** A pessoa cadastra um dispositivo; fica esperando o gerente aprovar. */
+export const requestMyMacDevice = async (rawMac: string, label: string): Promise<Result> => {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Faça login." };
+  const mac = normalizeMac(rawMac);
+  if (!mac) return { ok: false, error: "MAC inválido. Use o formato AA:BB:CC:DD:EE:FF." };
+  const pending = await db.macDevice.count({ where: { userId: user.id, status: "PENDING" } });
+  if (pending >= 10) return { ok: false, error: "Você já tem muitos dispositivos esperando aprovação." };
+
+  const existing = await db.macDevice.findUnique({ where: { mac } });
+  if (existing) {
+    if (existing.userId == user.id && existing.status == "REJECTED") {
+      await db.macDevice.update({
+        where: { id: existing.id },
+        data: { status: "PENDING", label: cleanLabel(label), reviewedAt: null, reviewedById: null },
+      });
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      error: existing.userId == user.id ? "Você já cadastrou esse dispositivo." : "Esse MAC já está cadastrado.",
+    };
+  }
+  const [dbUser, member] = await Promise.all([
+    db.user.findUnique({ where: { id: user.id }, select: { name: true } }),
+    db.faccaMember.findUnique({ where: { userId: user.id }, select: { id: true, name: true } }),
+  ]);
+  await db.macDevice.create({
+    data: {
+      userId: user.id,
+      memberId: member?.id ?? null,
+      ownerName: member?.name ?? dbUser?.name ?? "",
+      label: cleanLabel(label),
+      mac,
+      status: "PENDING",
+    },
+  });
+  return { ok: true };
+};
+
+/** A pessoa tira um dispositivo seu da lista. */
+export const removeMyMacDevice = async (id: string): Promise<Result> => {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Faça login." };
+  const { count } = await db.macDevice.deleteMany({
+    where: { AND: [{ id }, await myDevicesWhere(user.id)] },
+  });
+  return count ? { ok: true } : { ok: false, error: "Dispositivo não encontrado." };
+};
+
+// ---------- Gerente ----------
+
+export interface MacGroup {
+  key: string;
+  name: string;
+  memberId: string | null;
+  devices: MacDeviceItem[];
+}
+
+/** Dispositivos agrupados por membro da FACCA (ou pelo nome). */
+export const getMacGroups = async (): Promise<
+  { groups: MacGroup[]; members: { id: string; name: string }[] } | undefined
+> => {
+  if (!(await getManager())) return undefined;
+  const [devices, members] = await Promise.all([
+    db.macDevice.findMany({
+      include: { member: { select: { name: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    db.faccaMember.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  const groups = new Map<string, MacGroup>();
+  for (const d of devices) {
+    const key = groupKey(d);
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        name: d.member?.name ?? d.ownerName,
+        memberId: d.memberId,
+        devices: [],
+      });
+    }
+    groups.get(key)!.devices.push(toItem(d));
+  }
+  return {
+    groups: [...groups.values()].sort((x, y) => x.name.localeCompare(y.name, "pt-BR")),
+    members,
+  };
+};
+
+const devicesOfGroup = async (key: string) => {
+  const where = groupWhere(key);
+  if (where) return db.macDevice.findMany({ where, select: { id: true } });
+  const name = key.slice(2);
+  const all = await db.macDevice.findMany({
+    where: { memberId: null },
+    select: { id: true, ownerName: true },
+  });
+  return all.filter((d) => nameKey(d.ownerName) == name);
+};
+
+/** Liga todos os dispositivos de uma pessoa a um membro da FACCA (ou desliga). */
+export const setMacGroupMember = async (key: string, memberId: string | null): Promise<Result> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  let member: { id: string; name: string } | null = null;
+  if (memberId) {
+    member = await db.faccaMember.findUnique({ where: { id: memberId }, select: { id: true, name: true } });
+    if (!member) return { ok: false, error: "Membro não encontrado." };
+  }
+  const ids = (await devicesOfGroup(key)).map((d) => d.id);
+  if (!ids.length) return { ok: false, error: "Pessoa não encontrada." };
+  await db.macDevice.updateMany({
+    where: { id: { in: ids } },
+    data: member ? { memberId: member.id, ownerName: member.name } : { memberId: null },
+  });
+  return { ok: true };
+};
+
+/** Exclui a pessoa: todos os dispositivos dela saem da lista e do mac.txt. */
+export const deleteMacGroup = async (key: string): Promise<Result & { deleted?: number }> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  const ids = (await devicesOfGroup(key)).map((d) => d.id);
+  if (!ids.length) return { ok: false, error: "Pessoa não encontrada." };
+  const { count } = await db.macDevice.deleteMany({ where: { id: { in: ids } } });
+  return { ok: true, deleted: count };
+};
+
+const review = async (id: string, status: "APPROVED" | "REJECTED"): Promise<Result> => {
+  const manager = await getManager();
+  if (!manager) return { ok: false, error: "Sem permissão." };
+  const { count } = await db.macDevice.updateMany({
+    where: { id },
+    data: { status, reviewedById: manager.id, reviewedAt: new Date() },
+  });
+  return count ? { ok: true } : { ok: false, error: "Dispositivo não encontrado." };
+};
+
+export const approveMacDevice = async (id: string) => review(id, "APPROVED");
+export const rejectMacDevice = async (id: string) => review(id, "REJECTED");
+
+export const deleteMacDevice = async (id: string): Promise<Result> => {
+  if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  await db.macDevice.deleteMany({ where: { id } });
+  return { ok: true };
+};
+
+/** Gerente cadastra direto (já aprovado). */
+export const addMacDevice = async (data: {
+  ownerName?: string;
+  memberId?: string | null;
+  mac: string;
+  label?: string;
+}): Promise<Result> => {
+  const manager = await getManager();
+  if (!manager) return { ok: false, error: "Sem permissão." };
+  const mac = normalizeMac(data.mac);
+  if (!mac) return { ok: false, error: "MAC inválido. Use o formato AA:BB:CC:DD:EE:FF." };
+  let ownerName = String(data.ownerName ?? "").trim().slice(0, 80);
+  let member: { id: string; name: string; userId?: string | null } | null = null;
+  if (data.memberId) {
+    member = await db.faccaMember.findUnique({
+      where: { id: data.memberId },
+      select: { id: true, name: true, userId: true },
+    });
+    if (!member) return { ok: false, error: "Membro não encontrado." };
+  } else if (ownerName) {
+    member = await findMemberByName(ownerName);
+  }
+  if (member) ownerName = member.name;
+  if (!ownerName) return { ok: false, error: "Escolha o membro ou informe o nome." };
+  if (await db.macDevice.findUnique({ where: { mac } })) {
+    return { ok: false, error: "Esse MAC já está cadastrado." };
+  }
+  await db.macDevice.create({
+    data: {
+      ownerName,
+      memberId: member?.id ?? null,
+      userId: member?.userId ?? null,
+      mac,
+      label: cleanLabel(data.label ?? ""),
+      status: "APPROVED",
+      reviewedById: manager.id,
+      reviewedAt: new Date(),
+    },
+  });
+  return { ok: true };
+};
+
+/**
+ * Importa linhas coladas da planilha. Os MACs entram aprovados; os repetidos
+ * são ignorados e os inválidos voltam na resposta.
+ */
+export const importMacDevices = async (
+  text: string,
+): Promise<
+  | { ok: true; created: number; duplicates: number; invalid: { name: string; value: string }[] }
+  | { ok: false; error: string }
+> => {
+  const manager = await getManager();
+  if (!manager) return { ok: false, error: "Sem permissão." };
+  const rows = parseMacImport(String(text ?? "").slice(0, 200_000));
+  if (!rows.length) return { ok: false, error: "Nenhum MAC encontrado no texto." };
+
+  const existing = new Set((await db.macDevice.findMany({ select: { mac: true } })).map((d) => d.mac));
+  const invalid: { name: string; value: string }[] = [];
+  const members = await db.faccaMember.findMany({ select: { id: true, name: true, userId: true } });
+  const memberByKey = new Map(members.map((m) => [nameKey(m.name), m]));
+  const toCreate: { ownerName: string; mac: string; memberId: string | null; userId: string | null }[] = [];
+  let duplicates = 0;
+  for (const row of rows) {
+    for (const value of row.invalid) invalid.push({ name: row.name, value });
+    for (const mac of row.macs) {
+      if (existing.has(mac)) {
+        duplicates++;
+        continue;
+      }
+      existing.add(mac);
+      const member = memberByKey.get(nameKey(row.name));
+      toCreate.push({
+        ownerName: member?.name ?? (row.name || "Sem nome").slice(0, 80),
+        memberId: member?.id ?? null,
+        userId: member?.userId ?? null,
+        mac,
+      });
+    }
+  }
+  const now = new Date();
+  await db.macDevice.createMany({
+    data: toCreate.map((d) => ({
+      ...d,
+      status: "APPROVED" as const,
+      reviewedById: manager.id,
+      reviewedAt: now,
+    })),
+    skipDuplicates: true,
+  });
+  return { ok: true, created: toCreate.length, duplicates, invalid };
+};
+
+/** Conteúdo do mac.txt com os dispositivos aprovados. */
+export const getMacTxt = async (): Promise<string | null> => {
+  if (!(await getManager())) return null;
+  const devices = await db.macDevice.findMany({
+    where: { status: "APPROVED" },
+    orderBy: [{ ownerName: "asc" }, { createdAt: "asc" }],
+    select: { mac: true },
+  });
+  return buildMacTxt(devices.map((d) => d.mac));
+};

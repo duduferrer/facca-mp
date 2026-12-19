@@ -8,6 +8,7 @@ import {
   ScrollTextIcon,
   ReceiptTextIcon,
   UsersIcon,
+  WifiIcon,
 } from "lucide-react";
 
 // Atalhos do menu de gerente, usados no menu lateral e na página /manager
@@ -59,6 +60,12 @@ export const managerLinks = [
     label: "Usuários",
     description: "Editar nome, foto, tipo e se é membro",
     icon: UsersIcon,
+  },
+  {
+    href: "/mp/manager/macs",
+    label: "Endereços MAC",
+    description: "Dispositivos liberados no Wi-Fi e o mac.txt dos roteadores",
+    icon: WifiIcon,
   },
   {
     href: "/mp/manager/merge",

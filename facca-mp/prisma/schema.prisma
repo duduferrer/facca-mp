@@ -165,6 +165,7 @@ model User {
   refundRequests    RefundRequest[]
   payIntents        PayIntent[]
   pushSubscriptions PushSubscription[]
+  macDevices        MacDevice[]
 
   @@map("users")
 }
@@ -202,6 +203,7 @@ model FaccaMember {
   payerNames  FaccaPayerName[]
   pauses      FaccaPause[]
   extras      FaccaExtra[]
+  macDevices  MacDevice[]
 }
 
 // Afastamento (férias, licença etc.). Desconta da mensalidade os dias
@@ -361,4 +363,31 @@ model PushSubscription {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+enum MacStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Dispositivos liberados no Wi-Fi (whitelist de MAC dos roteadores).
+// A pessoa pode não ter conta no site (veio da planilha): ownerName guarda o nome.
+model MacDevice {
+  id           String       @id @default(cuid())
+  userId       String?
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  memberId     String? // membro da FACCA (agrupa os dispositivos)
+  member       FaccaMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  ownerName    String
+  label        String       @default("")
+  mac          String       @unique // aa:bb:cc:dd:ee:ff, minúsculo
+  status       MacStatus    @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([userId])
+  @@index([memberId])
+  @@index([status])
 }

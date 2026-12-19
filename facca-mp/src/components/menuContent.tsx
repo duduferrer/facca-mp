@@ -13,6 +13,7 @@ import {
   SheetIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
+  WifiIcon,
 } from "lucide-react";
 import { SheetClose, SheetContent, SheetHeader } from "./ui/sheet";
 import { Switch } from "./ui/switch";
@@ -243,6 +244,13 @@ const MenuContent = () => {
               <Link href={"/facca/transferir"}>
                 <Button className="w-full mb-2" variant={"outline"}>
                   <ArrowLeftRightIcon className="mr-2" /> Transferir saldo
+                </Button>
+              </Link>
+            </SheetClose>
+            <SheetClose asChild>
+              <Link href={"/mp/dispositivos"}>
+                <Button className="w-full mb-2" variant={"outline"}>
+                  <WifiIcon className="mr-2" /> Meus dispositivos (Wi-Fi)
                 </Button>
               </Link>
             </SheetClose>

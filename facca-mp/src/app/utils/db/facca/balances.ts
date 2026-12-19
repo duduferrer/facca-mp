@@ -71,9 +71,9 @@ export const balanceOf = (
     member.payments
       .filter((p) => p.date.getUTCFullYear() >= startYear)
       .reduce((sum, p) => sum + Number(p.value), 0) +
-      member.extras
-        .filter((e) => e.date.getUTCFullYear() >= startYear)
-        .reduce(
+      // Extras são sempre lançados pelo site (a planilha só traz o saldo
+      // final), então todos contam, qualquer que seja a data
+      member.extras.reduce(
           (sum, e) => sum + (e.type == "CREDIT" ? 1 : -1) * Number(e.value),
           0,
         ),

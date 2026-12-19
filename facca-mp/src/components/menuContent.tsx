@@ -5,6 +5,8 @@ import {
   HandCoinsIcon,
   LandmarkIcon,
   ListOrderedIcon,
+  ArrowLeftRightIcon,
+  ReceiptIcon,
   LogInIcon,
   LogOutIcon,
   MoonIcon,
@@ -234,6 +236,20 @@ const MenuContent = () => {
             ) : (
               <></>
             )}
+            <SheetClose asChild>
+              <Link href={"/facca/transferir"}>
+                <Button className="w-full mb-2" variant={"outline"}>
+                  <ArrowLeftRightIcon className="mr-2" /> Transferir saldo
+                </Button>
+              </Link>
+            </SheetClose>
+            <SheetClose asChild>
+              <Link href={"/facca/reembolso"}>
+                <Button className="w-full mb-2" variant={"outline"}>
+                  <ReceiptIcon className="mr-2" /> Reembolso
+                </Button>
+              </Link>
+            </SheetClose>
             <Button
               className="w-full mb-2"
               variant={"outline"}

@@ -4,6 +4,7 @@ import {
   FileUpIcon,
   HandCoinsIcon,
   PackageIcon,
+  ReceiptIcon,
   ScrollTextIcon,
   ReceiptTextIcon,
   UsersIcon,
@@ -11,6 +12,12 @@ import {
 
 // Atalhos do menu de gerente, usados no menu lateral e na página /manager
 export const managerLinks = [
+  {
+    href: "/facca/manager/refunds",
+    label: "Reembolsos",
+    description: "Aprovar os pedidos de reembolso (MP e FACCA)",
+    icon: ReceiptIcon,
+  },
   {
     href: "/mp/manager/debts",
     label: "Quem deve",

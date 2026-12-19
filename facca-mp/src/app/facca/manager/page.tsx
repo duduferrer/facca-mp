@@ -4,6 +4,7 @@ import {
   CoinsIcon,
   FileSpreadsheetIcon,
   FileUpIcon,
+  ReceiptIcon,
   PauseCircleIcon,
   DiffIcon,
   ShoppingCartIcon,
@@ -12,6 +13,12 @@ import {
 import { Card } from "@/components/ui/card";
 
 const links = [
+  {
+    href: "/facca/manager/refunds",
+    label: "Reembolsos",
+    description: "Aprovar os pedidos de reembolso (MP e FACCA)",
+    icon: ReceiptIcon,
+  },
   {
     href: "/facca/manager/payments",
     label: "Pagamentos",

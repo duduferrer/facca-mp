@@ -1,10 +1,10 @@
 "use client";
 import StatementTable from "./statementTable";
 
-const StatementTableFrame = ({ userID }: { userID: string | undefined }) => {
+const StatementTableFrame = () => {
   return (
     <>
-      <StatementTable userID={userID} />
+      <StatementTable />
     </>
   );
 };

@@ -185,3 +185,17 @@ export const rejectLinkRequest = async (id: string): Promise<Result> => {
   });
   return count ? { ok: true } : { ok: false, error: "Pedido não encontrado ou já analisado." };
 };
+
+/**
+ * Nome da FACCA ligado à conta de quem está logado (null se ainda não tem).
+ * Devolve undefined para quem não vê a área da FACCA (beta).
+ */
+export const getMyFaccaName = async (): Promise<string | null | undefined> => {
+  const user = await getBetaUser();
+  if (!user) return undefined;
+  const member = await db.faccaMember.findUnique({
+    where: { userId: user.id },
+    select: { name: true },
+  });
+  return member?.name ?? null;
+};

@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { UsersIcon } from "lucide-react";
 import { Button } from "./ui/button";
-import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import PaymentQrCode from "./ui/paymentQrCode";
 import { toast } from "@/hooks/use-toast";
@@ -76,11 +75,11 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
 
   return (
     <>
-      <Button className="w-full mb-2" variant={"ghost"} size="sm" onClick={handleOpen}>
+      <Button className="w-full" variant={"outline"} size="sm" onClick={handleOpen}>
         <UsersIcon className="mr-2 size-4" /> Pagar para alguém
       </Button>
       {open ? (
-        <Card className="mb-2 space-y-2 p-3 text-sm">
+        <div className="mt-2 space-y-2 border-t pt-2 text-sm">
           {data === undefined ? (
             <p>Carregando…</p>
           ) : data === null || !data.targets.length ? (
@@ -159,7 +158,7 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
               )}
             </>
           )}
-        </Card>
+        </div>
       ) : (
         <></>
       )}

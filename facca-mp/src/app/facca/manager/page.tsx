@@ -10,12 +10,19 @@ import {
   ShoppingCartIcon,
   UsersIcon,
   UserCheckIcon,
+  TableIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import NotifyAllButton from "@/components/notifyAllButton";
 import CustomPushCard from "@/components/customPushCard";
 
 const links = [
+  {
+    href: "/facca/manager/resumo",
+    label: "Resumo do ano",
+    description: "Mensalidade, pagamento e afastamento de cada mês, saldo e extras por pessoa",
+    icon: TableIcon,
+  },
   {
     href: "/facca/manager/links",
     label: "Ligação de contas",

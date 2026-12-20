@@ -3,7 +3,7 @@ import { db } from "@/lib/prisma";
 import { loginAs } from "./session";
 import { createUser } from "./factories";
 import { annualRow, AnnualInput } from "@/lib/faccaAnnual";
-import { memberBalance, parseDay } from "@/lib/faccaFees";
+import { memberBalance, parseDay, todayInBrazil } from "@/lib/faccaFees";
 import { createFaccaMembers } from "@/app/utils/db/facca/members";
 import { createFaccaPayment } from "@/app/utils/db/facca/payments";
 import { createFaccaExtra } from "@/app/utils/db/facca/extras";
@@ -98,11 +98,13 @@ describe("FACCA: resumo anual (cálculo)", () => {
       today: input.today,
     });
     expect(y2026.balance).toBe(site);
-    // Antes do primeiro ano, o membro não aparece
-    expect(annualRow(input, 2024)).toBeNull();
+    // O ano antes do saldo inicial aparece (o membro já pagava em 2024) e
+    // termina no saldo inicial; antes dele, o membro não aparece
+    expect(annualRow(input, 2024)!.balance).toBe(-10);
+    expect(annualRow(input, 2023)).toBeNull();
   });
 
-  it("pagamento feito depois do saldo inicial, mas antes do ano, entra nos extras do primeiro ano", () => {
+  it("pagamento feito depois do saldo inicial, mas antes do ano, entra no ano anterior e no saldo", () => {
     const input = base({
       opening: { year: 2027, value: 0, openingDay: "2026-12-19" },
       payments: [
@@ -111,9 +113,65 @@ describe("FACCA: resumo anual (cálculo)", () => {
       ],
       today: { year: 2027, month: 1 },
     });
+    const y2026 = annualRow(input, 2026)!;
+    expect(y2026.months[11].paid).toBe(80);
+    expect(y2026.balance).toBe(30);
     const row = annualRow(input, 2027)!;
-    expect(row.extrasInItems).toMatchObject([{ date: "2026-12-20", value: 30 }]);
+    expect(row.extrasInItems).toMatchObject([{ description: "Saldo final de 2026", value: 30 }]);
     expect(row.balance).toBe(30 - 50);
+  });
+
+  it("mostra o ano antes do saldo inicial, como a tela de Mensalidades, e bate com o saldo do site", () => {
+    // Saldo inicial de 2027 = saldo final de 2026 na planilha, trazido em
+    // 19/12/2026; mensalidade de dezembro de 2026 lançada no site
+    const input = base({
+      member: { activeFrom: d("2026-12-01"), activeUntil: null },
+      opening: { year: 2027, value: 138, openingDay: "2026-12-19" },
+      payments: [
+        { date: d("2026-12-01"), value: 50 }, // já está na planilha
+        { date: d("2026-12-20"), value: 30 }, // depois: conta no saldo
+      ],
+      extras: [{ date: d("2026-12-21"), type: "DEBIT", value: 5, description: "Multa" }],
+    });
+    const y2026 = annualRow(input, 2026)!;
+    expect(y2026.months.map((m) => m.fee)).toEqual([...Array(11).fill(null), 50]);
+    expect(y2026.months[11]).toMatchObject({
+      paid: 80,
+      payments: [
+        { date: "2026-12-01", value: 50 },
+        { date: "2026-12-20", value: 30 },
+      ],
+    });
+    expect(y2026.paid).toBe(80);
+    expect(y2026.due).toBe(50);
+    // 138 − 50 (pagamento que já está na planilha) + 50 (dezembro)
+    expect(y2026.extrasInItems).toEqual([
+      { date: null, description: "Saldo anterior (planilha de 2026)", value: 138 },
+    ]);
+    expect(y2026.extrasOutItems).toMatchObject([{ description: "Multa", value: 5 }]);
+    const site = (today: { year: number; month: number }, payments: number) =>
+      memberBalance({
+        member: input.member,
+        absences: [],
+        feesByYear: {},
+        opening: { year: 2027, value: 138 },
+        payments,
+        today,
+      });
+    expect(y2026.balance).toBe(163);
+    expect(y2026.balance).toBe(site(input.today, 30 - 5));
+
+    // No ano seguinte, o saldo de 2026 vira o saldo trazido, sem contar duas vezes
+    const next = { ...input, today: { year: 2027, month: 1 } };
+    const y2027 = annualRow(next, 2027)!;
+    expect(y2027.extrasInItems).toEqual([
+      { date: null, description: "Saldo final de 2026", value: 163 },
+    ]);
+    expect(y2027.extrasOutItems).toEqual([]);
+    expect(y2027.paid).toBe(0);
+    expect(y2027.balance).toBe(113);
+    expect(y2027.balance).toBe(site(next.today, 30 - 5));
+    expect(annualRow(next, 2025)).toBeNull();
   });
 });
 
@@ -145,5 +203,36 @@ describe("FACCA: resumo anual (tela do gerente)", () => {
       }
     }
     expect(summary.years).toContain(2026);
+  });
+
+  it("com saldo inicial do ano que vem, mostra o ano atual e bate com o saldo do site", async () => {
+    const manager = await createUser({ role: "MASTER" });
+    loginAs(manager.id);
+    const today = todayInBrazil();
+    const month = `${today.year}-${String(today.month).padStart(2, "0")}`;
+    await createFaccaMembers("ALFA\nBETA", month);
+    const alfa = await db.faccaMember.findUniqueOrThrow({ where: { name: "ALFA" } });
+    const beta = await db.faccaMember.findUniqueOrThrow({ where: { name: "BETA" } });
+    expect(await createFaccaPayment(alfa.id, `${month}-01`, 50)).toMatchObject({ ok: true });
+    for (const [m, value] of [[alfa, 138], [beta, -24]] as const) {
+      await db.faccaOpening.create({
+        data: {
+          memberId: m.id,
+          year: today.year + 1,
+          value,
+          createdById: manager.id,
+          createdAt: new Date(Date.UTC(today.year, today.month - 1, 1) - 1),
+        },
+      });
+    }
+
+    const summary = (await getFaccaAnnualSummary())!;
+    expect(summary.year).toBe(today.year);
+    expect(summary.rows.map((r) => r.name)).toEqual(["ALFA", "BETA"]);
+    expect(summary.rows[0].months[today.month - 1]).toMatchObject({ fee: 50, paid: 50 });
+    const balances = await allFaccaBalances();
+    for (const row of summary.rows) {
+      expect(row.balance).toBe(balances.find((b) => b.id == row.id)!.balance);
+    }
   });
 });

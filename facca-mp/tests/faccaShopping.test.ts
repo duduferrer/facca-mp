@@ -143,4 +143,30 @@ describe("FACCA: foto do produto novo", () => {
     const product = await db.product.findFirstOrThrow({ where: { name: "Bala" } });
     expect(product.imageURL).toBe("https://exemplo.com/bala.jpg");
   });
+
+  it("atualiza o preço de venda quando pedido", async () => {
+    const manager = await createUser({ role: "MASTER" });
+    loginAs(manager.id);
+    const bis = await createProduct({ name: "Bis", stock: 0, buyPrice: 0.5 });
+    const line = (extra: object) => ({
+      name: "Chocolate Bis Caixa c/ 20 unidades",
+      quantity: 1,
+      total: 20,
+      isMP: true,
+      productId: bis.id,
+      stockQuantity: 20,
+      updateCost: true,
+      ...extra,
+    });
+    expect(await applyShoppingList([line({ newSellPrice: 0 })])).toMatchObject({ ok: false });
+    expect(await applyShoppingList([line({ newSellPrice: 2.5 })])).toMatchObject({ ok: true });
+    let updated = await db.product.findUniqueOrThrow({ where: { id: bis.id } });
+    expect([updated.stock, Number(updated.buyPrice), Number(updated.sellPrice)]).toEqual([
+      20, 1, 2.5,
+    ]);
+    // sem newSellPrice, o preço fica como está
+    await applyShoppingList([line({})]);
+    updated = await db.product.findUniqueOrThrow({ where: { id: bis.id } });
+    expect(Number(updated.sellPrice)).toBe(2.5);
+  });
 });

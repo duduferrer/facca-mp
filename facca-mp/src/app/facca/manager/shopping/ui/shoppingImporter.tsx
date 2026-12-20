@@ -12,7 +12,7 @@ import {
   previewShoppingList,
   ShoppingProduct,
 } from "@/app/utils/db/facca/shopping";
-import { parseShoppingList, ShoppingItem } from "@/lib/shoppingList";
+import { parseShoppingList, ShoppingItem, unitsFromName } from "@/lib/shoppingList";
 import PhotoPicker from "@/components/photoPicker";
 
 const selectClass =
@@ -25,8 +25,11 @@ const NEW = "__novo__";
 interface Row extends ShoppingItem {
   isMP: boolean;
   product: string; // id do produto, NEW ou ""
+  perItem: string; // unidades em cada item (tirado do título)
   stockQuantity: string;
   updateCost: boolean;
+  updatePrice: boolean | null; // null: decide pela diferença
+  newPrice: string | null; // null: o dobro do custo
   newName: string;
   newCategory: string;
   newSell: string;
@@ -62,18 +65,36 @@ const ShoppingImporter = () => {
     setProducts(preview.products);
     setCategories(preview.categories);
     setRows(
-      parsed.items.map((item, i) => ({
-        ...item,
-        isMP: !!preview.suggestions[i],
-        product: preview.suggestions[i] ?? "",
-        stockQuantity: String(item.quantity),
-        updateCost: true,
-        newName: item.name,
-        newCategory: "",
-        newSell: String(suggestedSell(item.total / item.quantity)),
-        newImage: "",
-      })),
+      parsed.items.map((item, i) => {
+        const perItem = unitsFromName(item.name) ?? 1;
+        const units = Math.round(item.quantity * perItem) || 1;
+        return {
+          ...item,
+          isMP: !!preview.suggestions[i],
+          product: preview.suggestions[i] ?? "",
+          perItem: String(perItem),
+          stockQuantity: String(units),
+          updateCost: true,
+          updatePrice: null,
+          newPrice: null,
+          newName: item.name,
+          newCategory: "",
+          newSell: String(suggestedSell(item.total / units)),
+          newImage: "",
+        };
+      }),
     );
+  };
+
+  // Preço de venda: o dobro do custo por unidade, ou o que o gerente digitou.
+  // Vem marcado quando o preço atual está abaixo do dobro do custo.
+  const priceFor = (r: Row) => {
+    const unitCost = r.total / (Number(r.stockQuantity) || 1);
+    const suggested = suggestedSell(unitCost);
+    const current = products.find((p) => p.id == r.product);
+    const value = r.newPrice === null ? suggested : Number(r.newPrice.replace(",", "."));
+    const below = !!current && current.sellPrice < suggested;
+    return { unitCost, suggested, value, on: r.updatePrice ?? below, below };
   };
 
   const total = rows?.reduce((sum, r) => sum + r.total, 0) ?? 0;
@@ -100,6 +121,10 @@ const ShoppingImporter = () => {
             : undefined,
         stockQuantity: Number(r.stockQuantity),
         updateCost: r.updateCost,
+        newSellPrice:
+          r.isMP && r.product && r.product != NEW && priceFor(r).on
+            ? priceFor(r).value
+            : undefined,
       })),
     );
     setLoading(false);
@@ -144,6 +169,7 @@ const ShoppingImporter = () => {
               const units = Number(row.stockQuantity) || 1;
               const unitCost = row.total / units;
               const current = products.find((p) => p.id == row.product);
+              const price = priceFor(row);
               return (
                 <div key={i} className="space-y-2 rounded-md border p-2 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -185,15 +211,38 @@ const ShoppingImporter = () => {
                           </option>
                         ))}
                       </select>
-                      <label className="flex items-center gap-2">
-                        Unidades no estoque
-                        <Input
-                          className="h-9 w-20"
-                          inputMode="numeric"
-                          value={row.stockQuantity}
-                          onChange={(e) => update(i, { stockQuantity: e.target.value })}
-                        />
-                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-2">
+                          Unidades por item
+                          <Input
+                            className="h-9 w-16"
+                            inputMode="numeric"
+                            value={row.perItem}
+                            onChange={(e) =>
+                              update(i, {
+                                perItem: e.target.value,
+                                stockQuantity: String(
+                                  Math.round(row.quantity * (Number(e.target.value) || 1)),
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        <label className="flex items-center gap-2">
+                          No estoque
+                          <Input
+                            className="h-9 w-20"
+                            inputMode="numeric"
+                            value={row.stockQuantity}
+                            onChange={(e) => update(i, { stockQuantity: e.target.value })}
+                          />
+                        </label>
+                      </div>
+                      <p className="text-xs text-muted-foreground md:col-span-2">
+                        {BRL.format(row.total)} ÷ {units} unidades = {BRL.format(unitCost)} por
+                        unidade
+                        {unitsFromName(row.name) ? "" : " (o título não diz quantas unidades vêm)"}
+                      </p>
                       {current ? (
                         <label className="flex items-center gap-2 text-xs md:col-span-2">
                           <input
@@ -204,6 +253,33 @@ const ShoppingImporter = () => {
                           Atualizar o custo de {BRL.format(current.buyPrice)} para{" "}
                           {BRL.format(unitCost)} por unidade
                         </label>
+                      ) : (
+                        <></>
+                      )}
+                      {current ? (
+                        <div className="flex flex-wrap items-center gap-2 text-xs md:col-span-2">
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={price.on}
+                              onChange={(e) => update(i, { updatePrice: e.target.checked })}
+                            />
+                            Atualizar o preço de venda de {BRL.format(current.sellPrice)} para
+                          </label>
+                          <Input
+                            className="h-8 w-24"
+                            inputMode="decimal"
+                            value={row.newPrice ?? price.suggested.toFixed(2)}
+                            onChange={(e) =>
+                              update(i, { newPrice: e.target.value, updatePrice: true })
+                            }
+                          />
+                          <span className={price.below ? "text-red-600" : "text-muted-foreground"}>
+                            {price.below
+                              ? `o preço atual está abaixo do dobro do custo (${BRL.format(price.suggested)})`
+                              : `o dobro do custo é ${BRL.format(price.suggested)}`}
+                          </span>
+                        </div>
                       ) : (
                         <></>
                       )}

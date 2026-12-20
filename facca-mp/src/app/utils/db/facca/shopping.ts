@@ -59,6 +59,7 @@ export interface ShoppingLine {
   newProduct?: { name: string; categoryId: string; sellPrice: number; imageURL?: string };
   stockQuantity?: number; // quantas unidades entram no estoque
   updateCost?: boolean; // atualiza o custo do produto com o desta compra
+  newSellPrice?: number; // atualiza o preço de venda do produto que já existe
 }
 
 /**
@@ -97,6 +98,12 @@ export const applyShoppingList = async (
       }
       if (!line.newProduct.categoryId) {
         return { ok: false, error: `Escolha a categoria de "${line.newProduct.name}".` };
+      }
+    }
+    if (line.newSellPrice !== undefined && line.newSellPrice !== null) {
+      const sell = Number(line.newSellPrice);
+      if (!Number.isFinite(sell) || sell <= 0 || sell > 9999.99) {
+        return { ok: false, error: `Preço de venda inválido em "${line.name}".` };
       }
     }
   }
@@ -147,6 +154,7 @@ export const applyShoppingList = async (
             data: {
               stock: { increment: units },
               ...(line.updateCost ? { buyPrice: unitCost } : {}),
+              ...(line.newSellPrice ? { sellPrice: roundMoney(Number(line.newSellPrice)) } : {}),
             },
           });
           if (!updated.count) throw new Error("Produto não encontrado.");
@@ -159,7 +167,14 @@ export const applyShoppingList = async (
       action: "compras.lancar-lista",
       target: { type: "caixa" },
       details: {
-        itens: lines.map((l) => ({ nome: l.name, total: Number(l.total), mp: !!l.isMP })),
+        itens: lines.map((l) => ({
+          nome: l.name,
+          total: Number(l.total),
+          mp: !!l.isMP,
+          unidades: l.isMP ? Number(l.stockQuantity) : undefined,
+          novoCusto: l.isMP && l.updateCost ? true : undefined,
+          novoPreco: l.newSellPrice ? Number(l.newSellPrice) : undefined,
+        })),
         produtosAtualizados: result.products,
         produtosNovos: result.created,
       },

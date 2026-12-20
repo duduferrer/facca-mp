@@ -4,6 +4,7 @@ import {
   nameSimilarity,
   parseShoppingList,
   slugify,
+  unitsFromName,
 } from "@/lib/shoppingList";
 
 // Formato da lista do mercado, como no exemplo do pedido
@@ -73,5 +74,23 @@ describe("lista de compras", () => {
 
   it("monta o endereço do produto", () => {
     expect(slugify("Chá Leão Fases: Xô TPM!")).toBe("cha-leao-fases-xo-tpm");
+  });
+});
+
+describe("unidades pelo título do anúncio", () => {
+  it("acha quantas unidades vêm em cada item", () => {
+    expect(unitsFromName("Amendoim Sem Pele Grelhaditos St Helena Pacote 60 Un 24g")).toBe(60);
+    expect(unitsFromName("Refrigerante Coca-Cola Lata 350ml - Pack com 12")).toBe(12);
+    expect(unitsFromName("Kit 6 Latas Guaraná Antarctica 350ml")).toBe(6);
+    expect(unitsFromName("Água Mineral 12x500ml")).toBe(12);
+    expect(unitsFromName("Chocolate Bis Caixa c/ 20 unidades")).toBe(20);
+    expect(unitsFromName("Fardo 6 Garrafas Água 1,5L")).toBe(6);
+  });
+
+  it("não confunde peso, volume ou item único com unidades", () => {
+    expect(unitsFromName("1kg Café Torrado Em Grãos 100% Arábica")).toBeNull();
+    expect(unitsFromName("Bombom Ouro Branco 1 Kg")).toBeNull();
+    expect(unitsFromName("Energético Monster 473ml")).toBeNull();
+    expect(unitsFromName("Kit 1 Unidade Papel")).toBeNull();
   });
 });

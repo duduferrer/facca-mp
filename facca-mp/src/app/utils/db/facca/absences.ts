@@ -1,9 +1,15 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { ActionResult, cleanText, parseRange } from "./shared";
 import { notifyManagers } from "@/lib/managerAlerts";
+
+const absenceDays = (a: { beginDate: Date; endDate: Date }) => ({
+  inicio: a.beginDate.toISOString().slice(0, 10),
+  fim: a.endDate.toISOString().slice(0, 10),
+});
 
 /** O membro registra o próprio afastamento. Fica esperando o gerente. */
 export const registerMyAbsence = async (
@@ -33,6 +39,11 @@ export const registerMyAbsence = async (
       createdById: user.id,
     },
   });
+  await audit({
+    action: "facca.afastamento.registrar",
+    target: { type: "membro", id: member.id, name: member.name },
+    details: { inicio: begin, fim: end },
+  });
   await notifyManagers({
     kind: "absence",
     title: "Afastamento para aprovar",
@@ -46,10 +57,17 @@ export const registerMyAbsence = async (
 export const deleteMyAbsence = async (id: string): Promise<ActionResult> => {
   const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
-  const { count } = await db.faccaAbsence.deleteMany({
+  const absence = await db.faccaAbsence.findFirst({
     where: { id, member: { userId: user.id } },
   });
-  return count ? { ok: true } : { ok: false, error: "Afastamento não encontrado." };
+  if (!absence) return { ok: false, error: "Afastamento não encontrado." };
+  await db.faccaAbsence.delete({ where: { id: absence.id } });
+  await audit({
+    action: "facca.afastamento.apagar",
+    target: await memberTarget(absence.memberId),
+    details: absenceDays(absence),
+  });
+  return { ok: true };
 };
 
 export interface ManagedAbsence {
@@ -115,6 +133,11 @@ export const createAbsence = async (
       reviewedAt: new Date(),
     },
   });
+  await audit({
+    action: "facca.afastamento.registrar-gerente",
+    target: { type: "membro", id: member.id, name: member.name },
+    details: { inicio: begin, fim: end },
+  });
   return { ok: true };
 };
 
@@ -126,13 +149,27 @@ export const approveAbsence = async (id: string): Promise<ActionResult> => {
     where: { id },
     data: { status: "APPROVED", reviewedById: manager.id, reviewedAt: new Date() },
   });
-  return count ? { ok: true } : { ok: false, error: "Afastamento não encontrado." };
+  if (!count) return { ok: false, error: "Afastamento não encontrado." };
+  const absence = await db.faccaAbsence.findUnique({ where: { id } });
+  await audit({
+    action: "facca.afastamento.aprovar",
+    target: await memberTarget(absence?.memberId),
+    details: absence ? absenceDays(absence) : undefined,
+  });
+  return { ok: true };
 };
 
 /** Gerente apaga (recusa) um afastamento. */
 export const deleteAbsence = async (id: string): Promise<ActionResult> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
-  const { count } = await db.faccaAbsence.deleteMany({ where: { id } });
-  return count ? { ok: true } : { ok: false, error: "Afastamento não encontrado." };
+  const absence = await db.faccaAbsence.findUnique({ where: { id: String(id) } });
+  if (!absence) return { ok: false, error: "Afastamento não encontrado." };
+  await db.faccaAbsence.delete({ where: { id: absence.id } });
+  await audit({
+    action: absence.status == "APPROVED" ? "facca.afastamento.apagar-gerente" : "facca.afastamento.recusar",
+    target: await memberTarget(absence.memberId),
+    details: absenceDays(absence),
+  });
+  return { ok: true };
 };

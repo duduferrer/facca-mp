@@ -1,4 +1,5 @@
 "use server";
+import { audit, userTarget } from "@/lib/audit";
 import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { roundMoney, todayInBrazil } from "@/lib/faccaFees";
@@ -90,8 +91,19 @@ export const transferBalance = async (
         });
       }
     });
+    await audit({
+      action: from == "MP" ? "transferencia.mp-para-facca" : "transferencia.facca-para-mp",
+      target: await userTarget(user.id),
+      details: { valor: amount },
+    });
     return { ok: true };
   } catch (e) {
+    await audit({
+      action: from == "MP" ? "transferencia.mp-para-facca" : "transferencia.facca-para-mp",
+      target: await userTarget(user.id),
+      error: e,
+      details: { valor: amount },
+    });
     return {
       ok: false,
       error: e instanceof UserError ? e.message : "Não foi possível transferir.",

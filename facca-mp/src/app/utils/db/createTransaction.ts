@@ -1,4 +1,5 @@
 "use server";
+import { audit, userTarget } from "@/lib/audit";
 import { CartProduct } from "@/app/providers/cartProvider";
 import { db } from "@/lib/prisma";
 import { Order } from "@prisma/client";
@@ -102,9 +103,19 @@ export const addOrderToDB = async (
       },
     });
 
+    await audit({
+      action: "mp.compra",
+      target: await userTarget(userID),
+      details: {
+        pedido: order.id,
+        total: totalPrice - totalPrice * discount,
+        itens: products.map((p) => ({ produto: p.id, quantidade: p.quantity })),
+      },
+    });
     return true;
   } catch (error) {
     console.error("Error placing order:", error);
+    await audit({ action: "mp.compra", target: await userTarget(userID), error });
     return false;
   }
 };

@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 
 import { ProductsDeleted } from "@/app/mp/manager/purchases/ui/table";
 import { db } from "@/lib/prisma";
@@ -45,9 +46,15 @@ const deleteOrder = async (
         },
       });
     });
+    await audit({
+      action: "mp.compra.apagar",
+      target: await userTarget(userId),
+      details: { pedido: orderID, valor: order ? Number(order.finalPrice) : null },
+    });
     return true;
   } catch (e) {
     console.error(e + "Nao foi possivel deletar o registro");
+    await audit({ action: "mp.compra.apagar", target: await userTarget(userId), error: e });
     return false;
   }
 };

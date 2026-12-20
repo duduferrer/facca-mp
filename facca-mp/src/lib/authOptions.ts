@@ -7,6 +7,7 @@ import { db } from "@/lib/prisma";
 import { Adapter } from "next-auth/adapters";
 import { Role } from "@prisma/client";
 import { getUserBalance } from "@/app/utils/db/getUserBalance";
+import { audit } from "@/lib/audit";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(db) as Adapter,
@@ -52,6 +53,20 @@ export const authOptions: NextAuthOptions = {
         session.user.balance = await getUserBalance(token.id);
       }
       return session;
+    },
+  },
+  events: {
+    async signIn({ user, isNewUser }) {
+      const who = { id: user.id, name: user.name ?? user.email ?? null };
+      await audit({
+        action: isNewUser ? "conta.criar" : "login",
+        actor: who,
+        target: { type: "usuario", ...who },
+      });
+    },
+    async signOut({ token }) {
+      const id = token?.id as string | undefined;
+      if (id) await audit({ action: "logout", actor: { id }, target: { type: "usuario", id } });
     },
   },
   secret: process.env.NEXTAUTH_SECRET, // Assina o JWT

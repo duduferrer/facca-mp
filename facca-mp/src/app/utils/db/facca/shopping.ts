@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { roundMoney } from "@/lib/faccaFees";
@@ -101,7 +102,7 @@ export const applyShoppingList = async (
   }
 
   try {
-    return await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       let products = 0;
       let created = 0;
       for (const line of lines) {
@@ -154,8 +155,19 @@ export const applyShoppingList = async (
       }
       return { ok: true as const, expenses: lines.length, products, created };
     });
+    await audit({
+      action: "compras.lancar-lista",
+      target: { type: "caixa" },
+      details: {
+        itens: lines.map((l) => ({ nome: l.name, total: Number(l.total), mp: !!l.isMP })),
+        produtosAtualizados: result.products,
+        produtosNovos: result.created,
+      },
+    });
+    return result;
   } catch (e) {
     console.error("Erro ao lançar lista de compras " + e);
+    await audit({ action: "compras.lancar-lista", error: e, details: { itens: lines.length } });
     return { ok: false, error: "Não foi possível lançar a lista. Nada foi gravado." };
   }
 };

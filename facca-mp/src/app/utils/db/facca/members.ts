@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { ActionResult, cleanText, parseMonth } from "./shared";
@@ -65,6 +66,11 @@ export const createFaccaMembers = async (
     data: toCreate.map((name) => ({ name, activeFrom: from })),
     skipDuplicates: true,
   });
+  await audit({
+    action: "facca.membro.criar",
+    target: { type: "membro", name: toCreate.join(", ").slice(0, 300) },
+    details: { criados: toCreate, ignorados: skipped, entrada: activeFrom },
+  });
   return { ok: true, created: toCreate.length, skipped };
 };
 
@@ -101,19 +107,32 @@ export const updateFaccaMember = async (
     where: { name: { equals: name, mode: "insensitive" }, NOT: { id } },
   });
   if (sameName) return { ok: false, error: "Já existe um membro com esse nome." };
+  const before = await db.faccaMember.findUnique({ where: { id } });
   const { count } = await db.faccaMember.updateMany({
     where: { id },
     data: { name, activeFrom: from, activeUntil: until, userId },
   });
-  return count ? { ok: true } : { ok: false, error: "Membro não encontrado." };
+  if (!count) return { ok: false, error: "Membro não encontrado." };
+  await audit({
+    action: "facca.membro.editar",
+    target: { type: "membro", id, name },
+    details: {
+      antes: { nome: before?.name, conta: before?.userId, saida: before?.activeUntil },
+      depois: { nome: name, conta: userId, entrada: data.activeFrom, saida: data.activeUntil },
+    },
+  });
+  return { ok: true };
 };
 
 /** Apaga um membro e os afastamentos dele. Só gerentes. */
 export const deleteFaccaMember = async (id: string): Promise<ActionResult> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
+  const target = await memberTarget(id);
   const { count } = await db.faccaMember.deleteMany({ where: { id } });
-  return count ? { ok: true } : { ok: false, error: "Membro não encontrado." };
+  if (!count) return { ok: false, error: "Membro não encontrado." };
+  await audit({ action: "facca.membro.apagar", target });
+  return { ok: true };
 };
 
 /**
@@ -163,6 +182,11 @@ export const applyMemberLinks = async (
       continue;
     }
     await db.faccaMember.update({ where: { id: memberId }, data: { userId } });
+    await audit({
+      action: "facca.membro.ligar-conta",
+      target: { type: "membro", id: memberId, name: member.name },
+      details: { conta: await userTarget(userId) },
+    });
     linked++;
   }
   return { ok: true, linked, skipped };

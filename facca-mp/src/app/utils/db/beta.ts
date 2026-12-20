@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getCurrentUser, getManager } from "@/lib/auth";
 import { BETA_OPEN_KEY, hasBetaAccess, isBetaOpen } from "@/lib/beta";
@@ -31,6 +32,7 @@ export const setBetaOpen = async (open: boolean): Promise<Result> => {
     create: { key: BETA_OPEN_KEY, value: open ? "true" : "false" },
     update: { value: open ? "true" : "false" },
   });
+  await audit({ action: open ? "beta.liberar-todos" : "beta.fechar", target: { type: "site" } });
   return { ok: true };
 };
 
@@ -38,5 +40,7 @@ export const setBetaOpen = async (open: boolean): Promise<Result> => {
 export const setUserBetaTester = async (userId: string, on: boolean): Promise<Result> => {
   if (!(await getManager())) return { ok: false, error: "Sem permissão." };
   const { count } = await db.user.updateMany({ where: { id: userId }, data: { betaTester: !!on } });
-  return count ? { ok: true } : { ok: false, error: "Usuário não encontrado." };
+  if (!count) return { ok: false, error: "Usuário não encontrado." };
+  await audit({ action: on ? "beta.marcar" : "beta.desmarcar", target: await userTarget(userId) });
+  return { ok: true };
 };

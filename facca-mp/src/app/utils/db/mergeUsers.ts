@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 
@@ -87,6 +88,7 @@ export const mergeUsers = async (
     };
   }
 
+  const otherBefore = await userTarget(otherId);
   try {
     await db.$transaction(async (tx) => {
       const other = await tx.user.findUnique({ where: { id: otherId } });
@@ -132,9 +134,20 @@ export const mergeUsers = async (
       });
       await tx.user.delete({ where: { id: otherId } });
     });
+    await audit({
+      action: "usuario.juntar",
+      target: await userTarget(baseId),
+      details: { contaApagada: otherBefore },
+    });
     return { ok: true };
   } catch (e) {
     console.error("Nao foi possivel juntar as contas " + e);
+    await audit({
+      action: "usuario.juntar",
+      target: await userTarget(baseId),
+      error: e,
+      details: { outraConta: otherBefore },
+    });
     return { ok: false, error: "Não foi possível juntar as contas." };
   }
 };

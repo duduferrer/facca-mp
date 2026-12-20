@@ -18,10 +18,10 @@ import {
 import { getFaccaMembers, ManagedMember } from "@/app/utils/db/facca/members";
 import { parseNubankCsv } from "@/lib/nubankStatement";
 import { getOpenPayIntents, OpenIntent } from "@/app/utils/db/payIntents";
-import { matchIntents } from "@/lib/matchIntents";
+import { optionsFor, pickIntents } from "@/lib/matchIntents";
+import PayIntentChoices from "@/components/payIntentChoices";
 
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
+const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 const br = (day: string) => day.split("-").reverse().join("/");
 
 const PaymentsImporter = () => {
@@ -32,7 +32,8 @@ const PaymentsImporter = () => {
   const [payments, setPayments] = useState<ManagedPayment[]>();
   const [isLoading, setLoading] = useState(false);
   const [intents, setIntents] = useState<OpenIntent[]>([]);
-  const [skipIntent, setSkipIntent] = useState<Record<string, boolean>>({});
+  // escolha do gerente por linha (id do item -> marcado), por cima da sugestão
+  const [intentPick, setIntentPick] = useState<Record<string, Record<string, boolean>>>({});
   const [manual, setManual] = useState({ memberId: "", date: "", value: "", description: "" });
 
   const loadPayments = () => getFaccaPayments(50).then(setPayments);
@@ -57,22 +58,43 @@ const PaymentsImporter = () => {
     if (!preview) return showError("Sem permissão.");
     if (!preview.length) return showError("O extrato não tem entradas.");
     setRows(preview);
-    setChosen(
-      Object.fromEntries(preview.map((r) => [r.externalId, r.suggestedMemberId ?? ""])),
-    );
+    setChosen(Object.fromEntries(preview.map((r) => [r.externalId, r.suggestedMemberId ?? ""])));
     setChecked(
-      Object.fromEntries(
-        preview.map((r) => [r.externalId, !r.imported && !!r.suggestedMemberId]),
-      ),
+      Object.fromEntries(preview.map((r) => [r.externalId, !r.imported && !!r.suggestedMemberId])),
     );
   };
 
-  const intentFor = matchIntents(
+  const intentList = intents.map((i) => ({
+    ...i,
+    payerId: i.payerMemberId ?? "",
+    amount: i.total,
+  }));
+  const suggested = pickIntents(
     (rows ?? [])
       .filter((r) => !r.imported)
       .map((r) => ({ key: r.externalId, payerId: chosen[r.externalId], value: r.value })),
-    intents.map((i) => ({ ...i, payerId: i.payerMemberId ?? "" })),
+    intentList,
   );
+  const intentOptions = (key: string, payerId: string | undefined) =>
+    optionsFor(key, payerId, intentList, suggested);
+  const isPicked = (key: string, id: string) =>
+    intentPick[key]?.[id] ?? !!suggested[key]?.some((i) => i.id == id);
+  const togglePick = (key: string, id: string, on: boolean) =>
+    setIntentPick({ ...intentPick, [key]: { ...intentPick[key], [id]: on } });
+  // lançamento à mão: itens pendentes do membro escolhido
+  const manualOptions = intentOptions("manual", manual.memberId || undefined);
+  const manualSuggested = pickIntents(
+    [
+      {
+        key: "manual",
+        payerId: manual.memberId,
+        value: Number(manual.value.replace(",", ".")) || 0,
+      },
+    ],
+    manualOptions,
+  );
+  const isManualPicked = (id: string) =>
+    intentPick.manual?.[id] ?? !!manualSuggested.manual?.some((i) => i.id == id);
 
   const selected =
     rows?.filter((r) => !r.imported && checked[r.externalId] && chosen[r.externalId]) ?? [];
@@ -84,10 +106,9 @@ const PaymentsImporter = () => {
       selected.map((r) => ({
         ...r,
         memberId: chosen[r.externalId],
-        intentId:
-          intentFor[r.externalId] && !skipIntent[r.externalId]
-            ? intentFor[r.externalId].id
-            : undefined,
+        intentIds: intentOptions(r.externalId, chosen[r.externalId])
+          .filter((i) => isPicked(r.externalId, i.id))
+          .map((i) => i.id),
       })),
     );
     setLoading(false);
@@ -97,6 +118,7 @@ const PaymentsImporter = () => {
       description: result.skipped ? `${result.skipped} já estavam lançados.` : undefined,
     });
     setRows(undefined);
+    setIntentPick({});
     loadPayments();
     getOpenPayIntents("FACCA").then((list) => setIntents(list ?? []));
   };
@@ -110,12 +132,15 @@ const PaymentsImporter = () => {
       manual.date,
       Number(manual.value.replace(",", ".")),
       manual.description,
+      manualOptions.filter((i) => isManualPicked(i.id)).map((i) => i.id),
     );
     setLoading(false);
     if (!result.ok) return showError(result.error);
     toast({ title: "Pagamento lançado" });
     setManual({ memberId: "", date: "", value: "", description: "" });
+    setIntentPick({ ...intentPick, manual: {} });
     loadPayments();
+    getOpenPayIntents("FACCA").then((list) => setIntents(list ?? []));
   };
 
   const handleDelete = async (id: string) => {
@@ -144,11 +169,10 @@ const PaymentsImporter = () => {
     <div className="space-y-4 pb-8">
       <Card className="space-y-2 p-4 text-sm">
         <p>
-          Envie o extrato da conta do Nubank em CSV (Data, Valor,
-          Identificador, Descrição). Só as entradas aparecem. O site lembra
-          quem é quem: depois que você escolher o membro de um nome uma vez,
-          das próximas vezes ele já vem escolhido. O que já foi lançado não é
-          lançado de novo.
+          Envie o extrato da conta do Nubank em CSV (Data, Valor, Identificador, Descrição). Só as
+          entradas aparecem. O site lembra quem é quem: depois que você escolher o membro de um nome
+          uma vez, das próximas vezes ele já vem escolhido. O que já foi lançado não é lançado de
+          novo.
         </p>
         <Input type="file" accept=".csv,text/csv" onChange={handleFile} disabled={isLoading} />
       </Card>
@@ -194,21 +218,12 @@ const PaymentsImporter = () => {
                             setChosen({ ...chosen, [row.externalId]: v });
                             setChecked({ ...checked, [row.externalId]: !!v });
                           })}
-                      {!row.imported && intentFor[row.externalId] ? (
-                        <label className="mt-1 flex items-center gap-1 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={!skipIntent[row.externalId]}
-                            onChange={(e) =>
-                              setSkipIntent({
-                                ...skipIntent,
-                                [row.externalId]: !e.target.checked,
-                              })
-                            }
-                          />
-                          {BRL.format(intentFor[row.externalId].value)} vai para{" "}
-                          {intentFor[row.externalId].targetName} (pagou para alguém)
-                        </label>
+                      {!row.imported ? (
+                        <PayIntentChoices
+                          options={intentOptions(row.externalId, chosen[row.externalId])}
+                          isChecked={(id) => isPicked(row.externalId, id)}
+                          onToggle={(id, on) => togglePick(row.externalId, id, on)}
+                        />
                       ) : (
                         <></>
                       )}
@@ -218,7 +233,11 @@ const PaymentsImporter = () => {
               </tbody>
             </table>
           </div>
-          <Button onClick={handleImport} disabled={!selected.length || isLoading} className="w-full">
+          <Button
+            onClick={handleImport}
+            disabled={!selected.length || isLoading}
+            className="w-full"
+          >
             Lançar {selected.length} pagamento(s)
           </Button>
         </Card>
@@ -251,6 +270,11 @@ const PaymentsImporter = () => {
             maxLength={300}
             onChange={(e) => setManual({ ...manual, description: e.target.value })}
           />
+          <PayIntentChoices
+            options={manualOptions}
+            isChecked={isManualPicked}
+            onToggle={(id, on) => togglePick("manual", id, on)}
+          />
           <Button type="submit" disabled={isLoading}>
             Lançar
           </Button>
@@ -266,13 +290,9 @@ const PaymentsImporter = () => {
             {payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2 py-2">
                 <span>
-                  {br(p.date)} · <strong>{p.memberName}</strong> ·{" "}
-                  {BRL.format(p.value)}
+                  {br(p.date)} · <strong>{p.memberName}</strong> · {BRL.format(p.value)}
                   {p.payerName || p.description ? (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · {p.payerName ?? p.description}
-                    </span>
+                    <span className="text-muted-foreground"> · {p.payerName ?? p.description}</span>
                   ) : (
                     <></>
                   )}

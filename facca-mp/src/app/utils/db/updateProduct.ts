@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 
@@ -36,9 +37,24 @@ const updateProductDB = async (product: UpdateProduct) => {
         productID: product.productId,
       },
     });
+    await audit({
+      action: "produto.editar",
+      target: { type: "produto", id: product.productId, name: product.name.trim() },
+      details: {
+        compra: product.buyPrice,
+        venda: product.sellPrice,
+        estoque: product.stock,
+        perda: product.stockLoss,
+      },
+    });
     return true;
   } catch (e) {
     console.log(e + " Nao foi possivel atualizar o produto");
+    await audit({
+      action: "produto.editar",
+      target: { type: "produto", id: product.productId, name: product.name },
+      error: e,
+    });
     return false;
   }
 };

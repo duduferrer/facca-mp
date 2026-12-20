@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
@@ -35,6 +36,11 @@ export const startFaccaPause = async (
       createdById: manager.id,
     },
   });
+  await audit({
+    action: "facca.afastamento-longo.iniciar",
+    target: { type: "membro", id: member.id, name: member.name },
+    details: { inicio: begin },
+  });
   return { ok: true };
 };
 
@@ -56,6 +62,10 @@ export const returnFromMyPause = async (): Promise<ActionResult> => {
   });
   if (!pause) return { ok: false, error: "Você não está afastado." };
   await closePause(pause.id, pause.beginDate);
+  await audit({
+    action: "facca.afastamento-longo.voltei",
+    target: await memberTarget(pause.memberId),
+  });
   return { ok: true };
 };
 
@@ -77,6 +87,10 @@ export const endFaccaPause = async (pauseId: string): Promise<ActionResult> => {
   const pause = await db.faccaPause.findUnique({ where: { id: pauseId } });
   if (!pause || pause.endDate) return { ok: false, error: "Afastamento não encontrado." };
   await closePause(pause.id, pause.beginDate);
+  await audit({
+    action: "facca.afastamento-longo.encerrar",
+    target: await memberTarget(pause.memberId),
+  });
   return { ok: true };
 };
 
@@ -84,8 +98,15 @@ export const endFaccaPause = async (pauseId: string): Promise<ActionResult> => {
 export const deleteFaccaPause = async (pauseId: string): Promise<ActionResult> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
-  const { count } = await db.faccaPause.deleteMany({ where: { id: pauseId } });
-  return count ? { ok: true } : { ok: false, error: "Afastamento não encontrado." };
+  const pause = await db.faccaPause.findUnique({ where: { id: String(pauseId) } });
+  if (!pause) return { ok: false, error: "Afastamento não encontrado." };
+  await db.faccaPause.delete({ where: { id: pause.id } });
+  await audit({
+    action: "facca.afastamento-longo.apagar",
+    target: await memberTarget(pause.memberId),
+    details: { inicio: pause.beginDate.toISOString().slice(0, 10) },
+  });
+  return { ok: true };
 };
 
 export interface ManagedPause {

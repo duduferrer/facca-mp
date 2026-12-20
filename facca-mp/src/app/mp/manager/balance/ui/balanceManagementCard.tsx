@@ -13,7 +13,10 @@ import UserSelector from "@/components/userSelector";
 import { toast } from "@/hooks/use-toast";
 import { FaccaOpType, UserOpType } from "@prisma/client";
 import { useSession } from "next-auth/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getOpenPayIntents, OpenIntent } from "@/app/utils/db/payIntents";
+import { pickIntents } from "@/lib/matchIntents";
+import PayIntentChoices from "@/components/payIntentChoices";
 
 interface BalanceManCardProps {
   type: "ADD" | "SUB";
@@ -32,6 +35,21 @@ const BalanceManCard = ({
   const transactionBy = data?.user.id;
   const [isMP, setIsMP] = useState<Boolean>(false);
   const [isLoading, setLoading] = useState(false);
+  // Ao lançar pagamento (Adicionar) para alguém: itens de "pagar para
+  // alguém" pendentes dessa pessoa, para dar baixa junto
+  const [intents, setIntents] = useState<OpenIntent[]>([]);
+  const [intentPick, setIntentPick] = useState<Record<string, boolean>>({});
+  const showIntents = type == "ADD" && balanceDialogContext == "USER";
+  useEffect(() => {
+    if (showIntents) getOpenPayIntents("MP").then((list) => setIntents(list ?? []));
+  }, [showIntents]);
+  const intentOptions = showIntents
+    ? intents
+        .filter((i) => i.payerUserId == userId)
+        .map((i) => ({ ...i, payerId: i.payerUserId, amount: i.total }))
+    : [];
+  const suggested = pickIntents([{ key: "x", payerId: userId, value }], intentOptions).x ?? [];
+  const isPicked = (id: string) => intentPick[id] ?? suggested.some((i) => i.id == id);
   const handleSaveButton = async () => {
     if (isLoading) return;
     setLoading(true);
@@ -56,6 +74,7 @@ const BalanceManCard = ({
           value,
           transactionBy: transactionBy!,
           observation,
+          intentIds: intentOptions.filter((i) => isPicked(i.id)).map((i) => i.id),
         });
       }
 
@@ -101,6 +120,11 @@ const BalanceManCard = ({
               <Input
                 type="text"
                 onChange={(e) => setObservation(e.target.value)}
+              />
+              <PayIntentChoices
+                options={intentOptions}
+                isChecked={isPicked}
+                onToggle={(id, on) => setIntentPick({ ...intentPick, [id]: on })}
               />
             </div>
           ) : (

@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { formatDay, parseDay, roundMoney, todayInBrazil } from "@/lib/faccaFees";
@@ -41,6 +42,11 @@ export const createFaccaExtra = async (
       createdById: manager.id,
     },
   });
+  await audit({
+    action: amount > 0 ? "facca.extra.credito" : "facca.extra.debito",
+    target: { type: "membro", id: member.id, name: member.name },
+    details: { valor: amount, descricao: cleanText(description, 200) },
+  });
   return { ok: true };
 };
 
@@ -80,6 +86,14 @@ export const createFaccaExtrasFromText = async (
       createdById: manager.id,
     })),
   });
+  const names = new Map(members.map((m) => [m.id, m.name]));
+  for (const r of rows) {
+    await audit({
+      action: r.value > 0 ? "facca.extra.credito" : "facca.extra.debito",
+      target: { type: "membro", id: r.memberId, name: names.get(r.memberId) },
+      details: { valor: r.value, descricao: r.description, emLote: true },
+    });
+  }
   return { ok: true, created: rows.length };
 };
 
@@ -113,6 +127,13 @@ export const getFaccaExtras = async (): Promise<ManagedExtra[] | undefined> => {
 export const deleteFaccaExtra = async (id: string): Promise<ActionResult> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
-  const { count } = await db.faccaExtra.deleteMany({ where: { id } });
-  return count ? { ok: true } : { ok: false, error: "Extra não encontrado." };
+  const extra = await db.faccaExtra.findUnique({ where: { id: String(id) } });
+  if (!extra) return { ok: false, error: "Extra não encontrado." };
+  await db.faccaExtra.delete({ where: { id: extra.id } });
+  await audit({
+    action: "facca.extra.apagar",
+    target: await memberTarget(extra.memberId),
+    details: { tipo: extra.type, valor: Number(extra.value), descricao: extra.description },
+  });
+  return { ok: true };
 };

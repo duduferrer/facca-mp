@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 
@@ -31,9 +32,19 @@ const createProductDB = async (product: CreateProductI) => {
         categoryID: product.category,
       },
     });
+    await audit({
+      action: "produto.criar",
+      target: { type: "produto", name: product.name.trim() },
+      details: { compra: product.buyPrice, venda: product.sellPrice, estoque: product.stock },
+    });
     return true;
   } catch (e) {
     console.log(e + " Nao foi possivel criar o produto");
+    await audit({
+      action: "produto.criar",
+      target: { type: "produto", name: product.name },
+      error: e,
+    });
     return false;
   }
 };

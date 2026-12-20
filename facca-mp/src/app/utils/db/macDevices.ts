@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { getBetaUser } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
@@ -102,6 +103,7 @@ export const requestMyMacDevice = async (rawMac: string, label: string): Promise
         where: { id: existing.id },
         data: { status: "PENDING", label: cleanLabel(label), reviewedAt: null, reviewedById: null },
       });
+      await audit({ action: "mac.pedir", target: await userTarget(user.id), details: { mac } });
       await alertNewDevice(existing.ownerName);
       return { ok: true };
     }
@@ -124,6 +126,7 @@ export const requestMyMacDevice = async (rawMac: string, label: string): Promise
       status: "PENDING",
     },
   });
+  await audit({ action: "mac.pedir", target: await userTarget(user.id), details: { mac } });
   await alertNewDevice(member?.name ?? dbUser?.name ?? "");
   return { ok: true };
 };
@@ -132,10 +135,13 @@ export const requestMyMacDevice = async (rawMac: string, label: string): Promise
 export const removeMyMacDevice = async (id: string): Promise<Result> => {
   const user = await getBetaUser();
   if (!user) return { ok: false, error: "Faça login." };
-  const { count } = await db.macDevice.deleteMany({
+  const device = await db.macDevice.findFirst({
     where: { AND: [{ id }, await myDevicesWhere(user.id)] },
   });
-  return count ? { ok: true } : { ok: false, error: "Dispositivo não encontrado." };
+  if (!device) return { ok: false, error: "Dispositivo não encontrado." };
+  await db.macDevice.delete({ where: { id: device.id } });
+  await audit({ action: "mac.tirar", target: await userTarget(user.id), details: { mac: device.mac } });
+  return { ok: true };
 };
 
 // ---------- Gerente ----------
@@ -203,6 +209,11 @@ export const setMacGroupMember = async (key: string, memberId: string | null): P
     where: { id: { in: ids } },
     data: member ? { memberId: member.id, ownerName: member.name } : { memberId: null },
   });
+  await audit({
+    action: member ? "mac.ligar-membro" : "mac.desligar-membro",
+    target: member ? { type: "membro", id: member.id, name: member.name } : { type: "mac", name: key },
+    details: { dispositivos: ids.length },
+  });
   return { ok: true };
 };
 
@@ -212,6 +223,7 @@ export const deleteMacGroup = async (key: string): Promise<Result & { deleted?: 
   const ids = (await devicesOfGroup(key)).map((d) => d.id);
   if (!ids.length) return { ok: false, error: "Pessoa não encontrada." };
   const { count } = await db.macDevice.deleteMany({ where: { id: { in: ids } } });
+  await audit({ action: "mac.excluir-pessoa", target: { type: "mac", name: key }, details: { apagados: count } });
   return { ok: true, deleted: count };
 };
 
@@ -222,7 +234,14 @@ const review = async (id: string, status: "APPROVED" | "REJECTED"): Promise<Resu
     where: { id },
     data: { status, reviewedById: manager.id, reviewedAt: new Date() },
   });
-  return count ? { ok: true } : { ok: false, error: "Dispositivo não encontrado." };
+  if (!count) return { ok: false, error: "Dispositivo não encontrado." };
+  const device = await db.macDevice.findUnique({ where: { id } });
+  await audit({
+    action: status == "APPROVED" ? "mac.aprovar" : "mac.recusar",
+    target: { type: "mac", id, name: device?.ownerName },
+    details: { mac: device?.mac },
+  });
+  return { ok: true };
 };
 
 export const approveMacDevice = async (id: string) => review(id, "APPROVED");
@@ -230,7 +249,15 @@ export const rejectMacDevice = async (id: string) => review(id, "REJECTED");
 
 export const deleteMacDevice = async (id: string): Promise<Result> => {
   if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  const device = await db.macDevice.findUnique({ where: { id: String(id) } });
   await db.macDevice.deleteMany({ where: { id } });
+  if (device) {
+    await audit({
+      action: "mac.apagar",
+      target: { type: "mac", id, name: device.ownerName },
+      details: { mac: device.mac },
+    });
+  }
   return { ok: true };
 };
 
@@ -273,6 +300,7 @@ export const addMacDevice = async (data: {
       reviewedAt: new Date(),
     },
   });
+  await audit({ action: "mac.cadastrar", target: { type: "mac", name: ownerName }, details: { mac } });
   return { ok: true };
 };
 
@@ -324,6 +352,11 @@ export const importMacDevices = async (
     })),
     skipDuplicates: true,
   });
+  await audit({
+    action: "mac.importar",
+    target: { type: "mac" },
+    details: { criados: toCreate.length, repetidos: duplicates, invalidos: invalid.length },
+  });
   return { ok: true, created: toCreate.length, duplicates, invalid };
 };
 
@@ -370,7 +403,8 @@ export const createMacRouter = async (
     return { ok: false, error: "Já existe um roteador com esse nome." };
   }
   const { token, tokenHash, tokenHint } = newRouterToken();
-  await db.macRouter.create({ data: { name: clean, tokenHash, tokenHint } });
+  const router = await db.macRouter.create({ data: { name: clean, tokenHash, tokenHint } });
+  await audit({ action: "roteador.criar", target: { type: "roteador", id: router.id, name: clean } });
   return { ok: true, token };
 };
 
@@ -381,12 +415,19 @@ export const regenerateMacRouterToken = async (
   if (!(await getManager())) return { ok: false, error: "Sem permissão." };
   const { token, tokenHash, tokenHint } = newRouterToken();
   const { count } = await db.macRouter.updateMany({ where: { id }, data: { tokenHash, tokenHint } });
-  return count ? { ok: true, token } : { ok: false, error: "Roteador não encontrado." };
+  if (!count) return { ok: false, error: "Roteador não encontrado." };
+  const router = await db.macRouter.findUnique({ where: { id } });
+  await audit({ action: "roteador.novo-token", target: { type: "roteador", id, name: router?.name } });
+  return { ok: true, token };
 };
 
 export const deleteMacRouter = async (id: string): Promise<Result> => {
   if (!(await getManager())) return { ok: false, error: "Sem permissão." };
+  const router = await db.macRouter.findUnique({ where: { id: String(id) } });
   await db.macRouter.deleteMany({ where: { id } });
+  if (router) {
+    await audit({ action: "roteador.apagar", target: { type: "roteador", id, name: router.name } });
+  }
   return { ok: true };
 };
 
@@ -457,6 +498,11 @@ export const applyMacLinks = async (
         data: { userId: member.userId },
       });
     }
+    await audit({
+      action: "mac.ligar-membro",
+      target: { type: "membro", id: member.id, name: member.name },
+      details: { dispositivos: ids.length },
+    });
     linked++;
   }
   return { ok: true, linked, skipped };

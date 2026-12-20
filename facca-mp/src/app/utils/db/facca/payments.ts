@@ -6,6 +6,7 @@ import { parseDay, roundMoney } from "@/lib/faccaFees";
 import { StatementEntry } from "@/lib/nubankStatement";
 import { ActionResult, cleanText } from "./shared";
 import { applyPayIntent } from "../payIntentsApply";
+import { audit, memberTarget } from "@/lib/audit";
 
 export interface StatementPreview extends StatementEntry {
   imported: string | null; // nome do membro, se já foi lançado
@@ -53,7 +54,7 @@ export const previewFaccaStatement = async (
  * o nome de quem pagou para as próximas vezes. Só gerentes.
  */
 export const importFaccaPayments = async (
-  rows: (StatementEntry & { memberId: string; intentId?: string })[],
+  rows: (StatementEntry & { memberId: string; intentIds?: string[] })[],
 ): Promise<{ ok: true; created: number; skipped: number } | { ok: false; error: string }> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
@@ -70,7 +71,7 @@ export const importFaccaPayments = async (
     externalId: string;
     payerName: string | null;
     description: string | null;
-    intentId: string | null;
+    intentIds: string[];
   }[] = [];
   for (const row of rows) {
     const date = parseDay(String(row?.date ?? ""));
@@ -89,12 +90,13 @@ export const importFaccaPayments = async (
       externalId,
       payerName: cleanText(row.payerName, 120),
       description: cleanText(row.description, 300),
-      intentId: row.intentId ? String(row.intentId) : null,
+      intentIds: Array.isArray(row.intentIds) ? row.intentIds.map(String).slice(0, 50) : [],
     });
   }
 
+  const applied: { memberId: string; value: number; externalId: string; intents: string[] }[] = [];
   try {
-    return await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       const existing = new Set(
         (
           await tx.faccaPayment.findMany({
@@ -111,11 +113,15 @@ export const importFaccaPayments = async (
           continue;
         }
         existing.add(row.externalId);
-        const { intentId, ...payment } = row;
+        const { intentIds, ...payment } = row;
         await tx.faccaPayment.create({ data: { ...payment, createdById: manager.id } });
-        if (intentId) {
-          await applyPayIntent(tx, intentId, { memberId: row.memberId }, manager.id);
+        const done: string[] = [];
+        for (const intentId of intentIds) {
+          if (await applyPayIntent(tx, intentId, { memberId: row.memberId }, manager.id)) {
+            done.push(intentId);
+          }
         }
+        applied.push({ memberId: row.memberId, value: row.value, externalId: row.externalId, intents: done });
         created++;
         if (row.payerName) {
           const key = nameKey(row.payerName);
@@ -128,8 +134,17 @@ export const importFaccaPayments = async (
       }
       return { ok: true as const, created, skipped };
     });
+    for (const a of applied) {
+      await audit({
+        action: "facca.pagamento.importar",
+        target: await memberTarget(a.memberId),
+        details: { valor: a.value, extrato: a.externalId, pagarParaAlguem: a.intents },
+      });
+    }
+    return result;
   } catch (e) {
     console.error("Erro ao lançar pagamentos da FACCA " + e);
+    await audit({ action: "facca.pagamento.importar", error: e, details: { linhas: clean.length } });
     return { ok: false, error: "Não foi possível lançar os pagamentos." };
   }
 };
@@ -140,6 +155,7 @@ export const createFaccaPayment = async (
   date: string,
   value: number,
   description?: string,
+  intentIds: string[] = [],
 ): Promise<ActionResult> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
@@ -151,14 +167,36 @@ export const createFaccaPayment = async (
   }
   const member = await db.faccaMember.findUnique({ where: { id: memberId } });
   if (!member) return { ok: false, error: "Escolha o membro." };
-  await db.faccaPayment.create({
-    data: {
-      memberId,
-      date: day,
-      value: roundMoney(amount),
-      description: cleanText(description, 300),
-      createdById: manager.id,
-    },
+  const ids = Array.isArray(intentIds) ? intentIds.map(String).slice(0, 50) : [];
+  const done: string[] = [];
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.faccaPayment.create({
+        data: {
+          memberId,
+          date: day,
+          value: roundMoney(amount),
+          description: cleanText(description, 300),
+          createdById: manager.id,
+        },
+      });
+      for (const intentId of ids) {
+        if (await applyPayIntent(tx, intentId, { memberId }, manager.id)) done.push(intentId);
+      }
+    });
+  } catch (e) {
+    console.error("Erro ao lançar pagamento da FACCA " + e);
+    await audit({
+      action: "facca.pagamento.lancar",
+      target: { type: "membro", id: memberId, name: member.name },
+      error: e,
+    });
+    return { ok: false, error: "Não foi possível lançar o pagamento." };
+  }
+  await audit({
+    action: "facca.pagamento.lancar",
+    target: { type: "membro", id: memberId, name: member.name },
+    details: { valor: roundMoney(amount), data: date, pagarParaAlguem: done },
   });
   return { ok: true };
 };
@@ -197,6 +235,13 @@ export const getFaccaPayments = async (
 export const deleteFaccaPayment = async (id: string): Promise<ActionResult> => {
   const manager = await getManager();
   if (!manager) return { ok: false, error: "Sem permissão." };
-  const { count } = await db.faccaPayment.deleteMany({ where: { id } });
-  return count ? { ok: true } : { ok: false, error: "Pagamento não encontrado." };
+  const payment = await db.faccaPayment.findUnique({ where: { id: String(id) } });
+  if (!payment) return { ok: false, error: "Pagamento não encontrado." };
+  await db.faccaPayment.delete({ where: { id: payment.id } });
+  await audit({
+    action: "facca.pagamento.apagar",
+    target: await memberTarget(payment.memberId),
+    details: { valor: Number(payment.value), data: payment.date.toISOString().slice(0, 10) },
+  });
+  return { ok: true };
 };

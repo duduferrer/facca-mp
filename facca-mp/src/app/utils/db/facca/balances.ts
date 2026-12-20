@@ -38,7 +38,7 @@ export const loadFeesByYear = async () => {
 };
 
 /** Dia (AAAA-MM-DD) de um instante, no horário de Brasília. */
-const dayInBrazil = (date: Date) =>
+export const dayInBrazil = (date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date);
 
 // Fim usado para um afastamento longo que ainda não acabou

@@ -81,9 +81,33 @@ const countedPayments = (input: AnnualInput) =>
       day(p.date) >= input.opening.openingDay,
   );
 
+/**
+ * Ano anterior ao saldo inicial, quando o site tem dados dele (mensalidade,
+ * pagamento ou extra). Ex.: saldo inicial de 2027 (saldo final de 2026 na
+ * planilha) e mensalidade de dezembro de 2026 lançada no site. Esse ano
+ * aparece no resumo como na tela de Mensalidades, e o saldo final dele é o
+ * saldo da planilha mais o que entrou no site depois dela.
+ */
+export const sheetYear = (input: AnnualInput): number | null => {
+  if (!input.opening) return null;
+  const y = input.opening.year - 1;
+  const fees = memberYearFees({
+    member: input.member,
+    absences: input.ranges,
+    fees: input.feesByYear[y] ?? {},
+    year: y,
+    today: input.today,
+  });
+  const has =
+    fees.some((m) => m.fee !== null) ||
+    input.payments.some((p) => p.date.getUTCFullYear() == y) ||
+    input.extras.some((e) => e.date.getUTCFullYear() == y);
+  return has ? y : null;
+};
+
 /** Primeiro ano do membro no site. */
 export const annualStartYear = (input: AnnualInput) => {
-  if (input.opening) return input.opening.year;
+  if (input.opening) return sheetYear(input) ?? input.opening.year;
   const years = [
     input.member.activeFrom.getUTCFullYear(),
     ...input.payments.map((p) => p.date.getUTCFullYear()),
@@ -101,6 +125,7 @@ export const annualRow = (input: AnnualInput, year: number): AnnualRow | null =>
   const startYear = annualStartYear(input);
   if (year < startYear) return null;
   const payments = countedPayments(input);
+  const preYear = sheetYear(input);
 
   let carry: number | null = input.opening ? roundMoney(input.opening.value) : null;
   let row: AnnualRow | null = null;
@@ -112,7 +137,11 @@ export const annualRow = (input: AnnualInput, year: number): AnnualRow | null =>
       year: y,
       today: input.today,
     });
-    const yearPayments = payments.filter((p) => p.date.getUTCFullYear() == y);
+    // No ano da planilha aparecem todos os pagamentos do ano, como na tela
+    // de Mensalidades (os de antes do saldo inicial já estão nele).
+    const yearPayments = (y === preYear ? input.payments : payments).filter(
+      (p) => p.date.getUTCFullYear() == y,
+    );
     const months: AnnualMonth[] = fees.map((m) => {
       const list = yearPayments
         .filter((p) => p.date.getUTCMonth() + 1 == m.month)
@@ -127,15 +156,30 @@ export const annualRow = (input: AnnualInput, year: number): AnnualRow | null =>
       };
     });
 
+    const due = sumFees(fees);
+    if (y === preYear && input.opening) {
+      // Saldo de antes, tirado da planilha: o saldo final do ano na planilha
+      // sem o que ela já tem dos meses que o site mostra (mensalidades e
+      // pagamentos lançados antes do saldo inicial ser trazido).
+      const inSheet = sum(
+        yearPayments
+          .filter((p) => day(p.date) < input.opening!.openingDay)
+          .map((p) => p.value),
+      );
+      carry = roundMoney(input.opening.value - inSheet + due);
+    }
+
     const extrasInItems: AnnualExtraItem[] = [];
     const extrasOutItems: AnnualExtraItem[] = [];
     if (carry !== null && carry != 0) {
       const item = {
         date: null,
         description:
-          y == input.opening?.year
-            ? `Saldo inicial (saldo final de ${y - 1} na planilha)`
-            : `Saldo final de ${y - 1}`,
+          y === preYear
+            ? `Saldo anterior (planilha de ${y})`
+            : y == input.opening?.year && preYear === null
+              ? `Saldo inicial (saldo final de ${y - 1} na planilha)`
+              : `Saldo final de ${y - 1}`,
         value: Math.abs(carry),
       };
       (carry > 0 ? extrasInItems : extrasOutItems).push(item);
@@ -164,7 +208,6 @@ export const annualRow = (input: AnnualInput, year: number): AnnualRow | null =>
     extrasOutItems.sort(byDate);
 
     const paid = sum(months.map((m) => m.paid));
-    const due = sumFees(fees);
     const extrasIn = sum(extrasInItems.map((i) => i.value));
     const extrasOut = sum(extrasOutItems.map((i) => i.value));
     const balance = roundMoney(paid + extrasIn - due - extrasOut);

@@ -105,3 +105,28 @@ export const slugify = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+const UNIT_WORDS =
+  "unidades?|unid\\.?|und\\.?|uni\\.?|un\\.?|latas?|garrafas?|garrafinhas?|pacotes?|pacotinhos?|sach[eê]s?|rolos?|pe[cç]as?|p[cç]s?|c[aá]psulas?|barras?|barrinhas?|itens?|potes?|copos?|caixinhas?|saquinhos?|tabletes?|bombons?|doses?";
+
+/**
+ * Quantas unidades vêm em cada item, tirado do título do anúncio
+ * ("Pacote 60 Un", "Kit 6 Latas", "12x350ml", "Pack com 12"). Null se o
+ * título não diz.
+ */
+export const unitsFromName = (name: string): number | null => {
+  const text = String(name ?? "");
+  const patterns = [
+    // "12x350ml", "6 x 1L"
+    /\b(\d{1,4})\s*x\s*\d/i,
+    // "60 Un", "6 latas", "c/ 12 unidades"
+    new RegExp(`\\b(\\d{1,4})\\s*(?:${UNIT_WORDS})(?![a-z])`, "i"),
+    // "Kit 6", "Pack com 12", "Fardo 6", "Caixa c/ 24", "Leve 3"
+    /\b(?:kit|pack|fardo|caixa|cx\.?|display|leve|c\/)\s*(?:com\s*|c\/\s*)?(\d{1,4})\b(?!\s*(?:ml|l|g|kg|mg|cm|m)\b)/i,
+  ];
+  for (const pattern of patterns) {
+    const n = Number(pattern.exec(text)?.[1]);
+    if (Number.isInteger(n) && n >= 2 && n <= 1000) return n;
+  }
+  return null;
+};

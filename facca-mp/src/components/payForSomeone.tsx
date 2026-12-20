@@ -1,73 +1,87 @@
 "use client";
 import { useState } from "react";
-import { UsersIcon } from "lucide-react";
+import { Trash2Icon, UsersIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import PaymentQrCode from "./ui/paymentQrCode";
 import { toast } from "@/hooks/use-toast";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import {
-  createPayIntent,
+  addPayListItem,
+  getMyPayList,
   getPayTargets,
+  PayListItem,
   PayTargets,
   rememberPayTarget,
+  removePayListItem,
 } from "@/app/utils/db/payIntents";
 import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
+const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
 /**
- * "Pagar para alguém": escolhe a pessoa (lembra a última), mostra quanto
- * ela deve e gera o Pix, somando a própria dívida se quiser.
+ * "Pagar para alguém": a pessoa monta a lista de quem está pagando, com o
+ * valor de cada um, e pode tirar itens enquanto o gerente não der baixa.
+ * O Pix soma a lista (e a própria dívida, se quiser).
  */
 const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string }) => {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<PayTargets | null>();
+  const [list, setList] = useState<PayListItem[]>([]);
   const [targetId, setTargetId] = useState("");
   const [value, setValue] = useState("");
   const [includeOwn, setIncludeOwn] = useState(false);
-  const [pixTotal, setPixTotal] = useState<number>();
+  const [showPix, setShowPix] = useState(false);
   const [isLoading, setLoading] = useState(false);
 
   const target = data?.targets.find((t) => t.id == targetId);
+  const showError = (description: string) =>
+    toast({ variant: "destructive", title: "Erro", description });
 
   const choose = (id: string, targets = data) => {
     setTargetId(id);
-    setPixTotal(undefined);
     const debt = targets?.targets.find((t) => t.id == id)?.debt ?? 0;
     setValue(debt > 0 ? debt.toFixed(2) : "");
   };
+
+  const loadList = async () => setList((await getMyPayList(kind)) ?? []);
 
   const handleOpen = async () => {
     const next = !open;
     setOpen(next);
     if (next && data === undefined) {
-      const loaded = await getPayTargets(kind);
+      const [loaded] = await Promise.all([getPayTargets(kind), loadList()]);
       setData(loaded);
       if (loaded?.lastTargetId) choose(loaded.lastTargetId, loaded);
     }
   };
 
-  const handleGenerate = async () => {
+  const handleAdd = async () => {
     if (isLoading) return;
     setLoading(true);
-    const result = await createPayIntent(
-      kind,
-      targetId,
-      Number(value.replace(",", ".")),
-      includeOwn,
-    );
+    const result = await addPayListItem(kind, targetId, Number(value.replace(",", ".")));
+    if (result.ok) await loadList();
     setLoading(false);
-    if (!result.ok) {
-      toast({ variant: "destructive", title: "Erro", description: result.error });
-      return;
-    }
-    setPixTotal(result.total);
+    if (!result.ok) return showError(result.error);
+    setShowPix(false);
   };
 
+  const handleRemove = async (id: string) => {
+    if (isLoading) return;
+    setLoading(true);
+    const result = await removePayListItem(id);
+    await loadList();
+    setLoading(false);
+    if (!result.ok) return showError(result.error);
+    setShowPix(false);
+  };
+
+  const listTotal = list.reduce((acc, i) => acc + Math.round(i.value * 100), 0) / 100;
+  const ownValue = includeOwn ? (data?.myDebt ?? 0) : 0;
+  const pixTotal = Math.round((listTotal + ownValue) * 100) / 100;
+
   const pix =
-    pixTotal === undefined
+    !showPix || pixTotal <= 0
       ? null
       : kind == "MP"
         ? generatePixMP(String(-pixTotal), userId)
@@ -91,7 +105,7 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
                 value={targetId}
                 onChange={(e) => {
                   choose(e.target.value);
-                  // guarda na conta na hora, sem esperar o "Gerar Pix"
+                  // guarda na conta na hora, para já vir marcada da próxima vez
                   rememberPayTarget(kind, e.target.value).then((r) => {
                     if (!r.ok) console.error("Não salvou a pessoa: " + r.error);
                   });
@@ -114,16 +128,52 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
               ) : (
                 <></>
               )}
-              <Input
-                className="h-9"
-                inputMode="decimal"
-                placeholder="Valor para essa pessoa"
-                value={value}
-                onChange={(e) => {
-                  setValue(e.target.value);
-                  setPixTotal(undefined);
-                }}
-              />
+              <div className="flex gap-2">
+                <Input
+                  className="h-9"
+                  inputMode="decimal"
+                  placeholder="Valor para essa pessoa"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  className="h-9"
+                  onClick={handleAdd}
+                  disabled={!targetId || !value || isLoading}
+                >
+                  Pôr na lista
+                </Button>
+              </div>
+              <div>
+                <p className="font-medium">Estou pagando para</p>
+                {list.length ? (
+                  <ul className="divide-y">
+                    {list.map((item) => (
+                      <li key={item.id} className="flex items-center justify-between gap-2 py-1">
+                        <span>
+                          {item.targetName} · {BRL.format(item.value)}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Tirar ${item.targetName} da lista`}
+                          disabled={isLoading}
+                          onClick={() => handleRemove(item.id)}
+                        >
+                          <Trash2Icon className="size-4" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-secondary-foreground">Ninguém na lista.</p>
+                )}
+                <p className="mt-1 text-xs text-secondary-foreground">
+                  Cada pessoa sai da lista quando o gerente lançar o seu pagamento. Até lá, você
+                  pode tirar quem quiser.
+                </p>
+              </div>
               {data.myDebt > 0 ? (
                 <label className="flex items-center gap-2 text-xs">
                   <input
@@ -131,7 +181,7 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
                     checked={includeOwn}
                     onChange={(e) => {
                       setIncludeOwn(e.target.checked);
-                      setPixTotal(undefined);
+                      setShowPix(false);
                     }}
                   />
                   Somar a minha dívida ({BRL.format(data.myDebt)})
@@ -142,12 +192,12 @@ const PayForSomeone = ({ kind, userId }: { kind: "MP" | "FACCA"; userId: string 
               <Button
                 size="sm"
                 className="w-full"
-                onClick={handleGenerate}
-                disabled={!targetId || !value || isLoading}
+                onClick={() => setShowPix(true)}
+                disabled={pixTotal <= 0}
               >
-                Gerar Pix
+                Gerar Pix de {BRL.format(pixTotal)}
               </Button>
-              {pixTotal !== undefined ? (
+              {showPix && pixTotal > 0 ? (
                 <PaymentQrCode
                   pix={pix}
                   title={`Pix: ${BRL.format(pixTotal)}`}

@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { getBetaUser } from "@/lib/beta";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import { firstNameOf, notifyManagers } from "@/lib/managerAlerts";
@@ -46,8 +47,13 @@ export const requestRefund = async (
       };
     }
   }
-  await db.refundRequest.create({
+  const refund = await db.refundRequest.create({
     data: { userId: user.id, value: amount, description: text, target },
+  });
+  await audit({
+    action: `reembolso.pedir.${target.toLowerCase()}`,
+    target: await userTarget(user.id),
+    details: { pedido: refund.id, valor: amount, descricao: text },
   });
   await notifyManagers({
     kind: "refund",
@@ -157,8 +163,23 @@ export const approveRefund = async (id: string): Promise<Result> => {
         });
       }
     });
+    const refund = await db.refundRequest.findUnique({ where: { id } });
+    await audit({
+      action: "reembolso.aprovar",
+      target: await userTarget(refund?.userId),
+      details: { pedido: id, valor: Number(refund?.value ?? 0), saldo: refund?.target },
+    });
     return { ok: true };
   } catch (e) {
+    const refund = await db.refundRequest
+      .findUnique({ where: { id: String(id) } })
+      .catch(() => null);
+    await audit({
+      action: "reembolso.aprovar",
+      target: await userTarget(refund?.userId),
+      error: e,
+      details: { pedido: id },
+    });
     return { ok: false, error: e instanceof UserError ? e.message : "Não foi possível aprovar." };
   }
 };
@@ -171,5 +192,12 @@ export const rejectRefund = async (id: string): Promise<Result> => {
     where: { id, status: "PENDING" },
     data: { status: "REJECTED", reviewedById: manager.id, reviewedAt: new Date() },
   });
-  return count ? { ok: true } : { ok: false, error: "Pedido não encontrado ou já analisado." };
+  if (!count) return { ok: false, error: "Pedido não encontrado ou já analisado." };
+  const refund = await db.refundRequest.findUnique({ where: { id } });
+  await audit({
+    action: "reembolso.recusar",
+    target: await userTarget(refund?.userId),
+    details: { pedido: id, valor: Number(refund?.value ?? 0) },
+  });
+  return { ok: true };
 };

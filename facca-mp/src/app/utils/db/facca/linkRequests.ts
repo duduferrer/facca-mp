@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 // A pessoa pede para a conta dela ser ligada a um nome da FACCA (membro).
 // O pedido fica esperando até um gerente aprovar.
 import { getBetaUser } from "@/lib/beta";
@@ -75,6 +76,10 @@ export const requestMemberLink = async (memberId: string): Promise<Result> => {
     db.faccaLinkRequest.deleteMany({ where: { userId: user.id, status: "PENDING" } }),
     db.faccaLinkRequest.create({ data: { userId: user.id, memberId: member.id } }),
   ]);
+  await audit({
+    action: "facca.ligacao.pedir",
+    target: { type: "membro", id: member.id, name: member.name },
+  });
   await notifyManagers({
     kind: "link",
     title: "Ligação de conta para aprovar",
@@ -91,7 +96,9 @@ export const cancelMyLinkRequest = async (): Promise<Result> => {
   const { count } = await db.faccaLinkRequest.deleteMany({
     where: { userId: user.id, status: "PENDING" },
   });
-  return count ? { ok: true } : { ok: false, error: "Nenhum pedido esperando." };
+  if (!count) return { ok: false, error: "Nenhum pedido esperando." };
+  await audit({ action: "facca.ligacao.desistir", target: await userTarget(user.id) });
+  return { ok: true };
 };
 
 export interface LinkRequestItem {
@@ -169,8 +176,23 @@ export const approveLinkRequest = async (id: string): Promise<Result> => {
         data: { status: "REJECTED", reviewedById: manager.id, reviewedAt: new Date() },
       });
     });
+    const request = await db.faccaLinkRequest.findUnique({ where: { id } });
+    await audit({
+      action: "facca.ligacao.aprovar",
+      target: await memberTarget(request?.memberId),
+      details: { conta: await userTarget(request?.userId) },
+    });
     return { ok: true };
   } catch (e) {
+    const request = await db.faccaLinkRequest
+      .findUnique({ where: { id: String(id) } })
+      .catch(() => null);
+    await audit({
+      action: "facca.ligacao.aprovar",
+      target: await memberTarget(request?.memberId),
+      error: e,
+      details: { pedido: id },
+    });
     return { ok: false, error: e instanceof UserError ? e.message : "Não foi possível aprovar." };
   }
 };
@@ -183,7 +205,14 @@ export const rejectLinkRequest = async (id: string): Promise<Result> => {
     where: { id, status: "PENDING" },
     data: { status: "REJECTED", reviewedById: manager.id, reviewedAt: new Date() },
   });
-  return count ? { ok: true } : { ok: false, error: "Pedido não encontrado ou já analisado." };
+  if (!count) return { ok: false, error: "Pedido não encontrado ou já analisado." };
+  const request = await db.faccaLinkRequest.findUnique({ where: { id } });
+  await audit({
+    action: "facca.ligacao.recusar",
+    target: await memberTarget(request?.memberId),
+    details: { conta: await userTarget(request?.userId) },
+  });
+  return { ok: true };
 };
 
 /**

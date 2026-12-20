@@ -450,3 +450,21 @@ model FaccaLinkRequest {
   @@index([userId])
   @@index([status])
 }
+
+// Registro de tudo o que muda no site. Só gerentes leem.
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  action     String // ex.: "pagamento.lancar"
+  actorId    String? // quem fez (null: sistema ou não logado)
+  actorName  String?
+  targetType String? // ex.: "usuario", "membro", "produto"
+  targetId   String? // quem sofreu
+  targetName String?
+  os         String? // sistema operacional de quem fez
+  error      String? // mensagem de erro, se deu errado
+  details    Json?
+
+  @@index([createdAt])
+  @@index([actorId])
+}

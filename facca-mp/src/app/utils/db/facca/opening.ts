@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { nameKey, SheetBalance } from "@/lib/faccaSheet";
@@ -82,7 +83,7 @@ export const applyOpeningBalances = async (
   }
 
   try {
-    return await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       const members = await tx.faccaMember.findMany();
       const byKey = new Map(members.map((m) => [nameKey(m.name), m]));
       let updated = 0;
@@ -114,8 +115,15 @@ export const applyOpeningBalances = async (
       }
       return { ok: true as const, updated, created };
     });
+    await audit({
+      action: "facca.saldo-inicial.gravar",
+      target: { type: "membro", name: `${result.updated} membros` },
+      details: { ano: year, atualizados: result.updated, criados: result.created, saldos: clean },
+    });
+    return result;
   } catch (e) {
     console.error("Erro ao gravar saldos iniciais da FACCA " + e);
+    await audit({ action: "facca.saldo-inicial.gravar", error: e, details: { ano: year } });
     return { ok: false, error: "Não foi possível gravar os saldos." };
   }
 };

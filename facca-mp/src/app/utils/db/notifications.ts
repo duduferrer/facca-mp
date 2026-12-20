@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { getBetaUser, isBetaOpen } from "@/lib/beta";
 import { db } from "@/lib/prisma";
 import { getManager, MANAGER_ROLE, roleHierarchy } from "@/lib/auth";
@@ -39,6 +40,7 @@ export const savePushSubscription = async (sub: {
     update: { userId: user.id, p256dh, auth },
   });
   await db.user.update({ where: { id: user.id }, data: { notifyPush: true } });
+  await audit({ action: "avisos.ativar-push", target: await userTarget(user.id) });
   return { ok: true };
 };
 
@@ -113,6 +115,11 @@ export const setMyNotificationPref = async (key: NotificationKey, on: boolean): 
     return { ok: false, error: "Sem permissão." };
   }
   await db.user.update({ where: { id: user.id }, data: { [key]: !!on } });
+  await audit({
+    action: "avisos.preferencia",
+    target: await userTarget(user.id),
+    details: { tipo: key, ligado: !!on },
+  });
   return { ok: true };
 };
 
@@ -122,6 +129,7 @@ export const disableMyPush = async (): Promise<Result> => {
   if (!user) return { ok: false, error: "Faça login." };
   await db.pushSubscription.deleteMany({ where: { userId: user.id } });
   await db.user.update({ where: { id: user.id }, data: { notifyPush: false } });
+  await audit({ action: "avisos.desligar-push", target: await userTarget(user.id) });
   return { ok: true };
 };
 
@@ -296,6 +304,12 @@ export const notifyBalances = async (
   if (!pushConfigured()) warnings.push("Push não configurado (chaves VAPID).");
   if (emailResult.failed)
     warnings.push(`${emailResult.failed} email(s) não foram aceitos pelo Resend.`);
+  await audit({
+    action: `avisos.avisar-todos.${kind.toLowerCase()}`,
+    target: { type: "usuario", name: onlyUserIds ? "teste" : onlyDebtors ? "quem deve" : "todos" },
+    error: warnings.length ? warnings.join(" ") : null,
+    details: { emails: emailResult.sent, pushes: pushResult.sent, teste: !!onlyUserIds },
+  });
   return {
     ok: true,
     people: [...people].filter((p) => byId.has(p.userId)).length,
@@ -423,6 +437,11 @@ export const sendCustomPush = async (input: {
       where: { endpoint: { in: result.gone } },
     });
   }
+  await audit({
+    action: "avisos.mensagem",
+    target: { type: "usuario", name: `${reached.length} pessoas` },
+    details: { titulo: title, texto: body, pushes: result.sent },
+  });
   return {
     ok: true,
     people: reached.length,

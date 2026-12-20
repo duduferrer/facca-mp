@@ -1,4 +1,5 @@
 "use server";
+import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { DEFAULT_MONTHLY_FEE, roundMoney } from "@/lib/faccaFees";
@@ -41,5 +42,10 @@ export const setMonthlyFees = async (
       }),
     ),
   );
+  await audit({
+    action: "facca.mensalidade.definir",
+    target: { type: "facca", name: String(year) },
+    details: { ano: year, valores: values.map(roundMoney) },
+  });
   return { ok: true };
 };

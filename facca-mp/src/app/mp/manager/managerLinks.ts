@@ -1,5 +1,7 @@
 import {
   ArrowRightLeftIcon,
+  ClipboardListIcon,
+  ListChecksIcon,
   CircleDollarSignIcon,
   FileUpIcon,
   HandCoinsIcon,
@@ -30,6 +32,12 @@ export const managerLinks = [
     label: "Importar extrato",
     description: "Lança os pagamentos do extrato no saldo de cada um",
     icon: FileUpIcon,
+  },
+  {
+    href: "/mp/manager/pay-list",
+    label: "Pagar para alguém",
+    description: "Itens pendentes de quem está pagando para outra pessoa (MP e FACCA)",
+    icon: ListChecksIcon,
   },
   {
     href: "/mp/manager/statements",
@@ -72,5 +80,11 @@ export const managerLinks = [
     label: "Juntar contas",
     description: "Junta contas Google da mesma pessoa numa conta base",
     icon: ArrowRightLeftIcon,
+  },
+  {
+    href: "/mp/manager/log",
+    label: "Registro",
+    description: "Tudo o que mudou no site: quem fez, em quem, quando e erros",
+    icon: ClipboardListIcon,
   },
 ];

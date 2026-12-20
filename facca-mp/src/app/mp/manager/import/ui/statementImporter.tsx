@@ -29,18 +29,12 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { getOpenPayIntents, OpenIntent } from "@/app/utils/db/payIntents";
-import { matchIntents } from "@/lib/matchIntents";
+import { optionsFor, pickIntents } from "@/lib/matchIntents";
+import PayIntentChoices from "@/components/payIntentChoices";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
-import {
-  buildRows,
-  ColumnConfig,
-  DEFAULT_COLUMNS,
-  guessUser,
-  parseCsv,
-} from "./parseStatement";
+import { buildRows, ColumnConfig, DEFAULT_COLUMNS, guessUser, parseCsv } from "./parseStatement";
 
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
+const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
 const StatementImporter = () => {
   const [users, setUsers] = useState<StatementUser[]>([]);
@@ -53,7 +47,7 @@ const StatementImporter = () => {
   const [isLoading, setLoading] = useState(false);
   // "Pagar para alguém" em aberto, e quais o gerente não quer aplicar
   const [intents, setIntents] = useState<OpenIntent[]>([]);
-  const [skipIntent, setSkipIntent] = useState<Record<string, boolean>>({});
+  const [intentPick, setIntentPick] = useState<Record<string, Record<string, boolean>>>({});
 
   useEffect(() => {
     getStatementUsers().then(setUsers);
@@ -61,16 +55,23 @@ const StatementImporter = () => {
   }, []);
 
   const rows = useMemo(() => buildRows(cells, columns), [cells, columns]);
-  const intentFor = useMemo(
+  const intentList = useMemo(
+    () => intents.map((i) => ({ ...i, payerId: i.payerUserId, amount: i.total })),
+    [intents],
+  );
+  const suggested = useMemo(
     () =>
-      matchIntents(
+      pickIntents(
         rows
           .filter((row) => row.value > 0 && !(row.key in imported))
           .map((row) => ({ key: row.key, payerId: selections[row.key], value: row.value })),
-        intents.map((i) => ({ ...i, payerId: i.payerUserId })),
+        intentList,
       ),
-    [rows, selections, intents, imported],
+    [rows, selections, intentList, imported],
   );
+  const intentOptions = (key: string) => optionsFor(key, selections[key], intentList, suggested);
+  const isPicked = (key: string, id: string) =>
+    intentPick[key]?.[id] ?? !!suggested[key]?.some((i) => i.id == id);
   const columnCount = Math.max(0, ...cells.map((row) => row.length));
   const sample = cells[0] ?? [];
 
@@ -82,8 +83,7 @@ const StatementImporter = () => {
       setImported(status.imported);
       const next: Record<string, string> = {};
       rows.forEach((row) => {
-        next[row.key] =
-          status.suggestions[row.name] || guessUser(row.name, users);
+        next[row.key] = status.suggestions[row.name] || guessUser(row.name, users);
       });
       setSelections(next);
     });
@@ -111,9 +111,7 @@ const StatementImporter = () => {
   const canImport = (row: { key: string; value: number }) =>
     row.value > 0 && !(row.key in imported);
 
-  const toImport = rows.filter(
-    (row) => canImport(row) && selections[row.key],
-  );
+  const toImport = rows.filter((row) => canImport(row) && selections[row.key]);
   const total = toImport.reduce((acc, row) => acc + row.value, 0);
 
   const handleImportClick = async () => {
@@ -124,8 +122,9 @@ const StatementImporter = () => {
         key: row.key,
         userId: selections[row.key],
         value: row.value,
-        intentId:
-          intentFor[row.key] && !skipIntent[row.key] ? intentFor[row.key].id : undefined,
+        intentIds: intentOptions(row.key)
+          .filter((i) => isPicked(row.key, i.id))
+          .map((i) => i.id),
       })),
     );
     setLoading(false);
@@ -139,14 +138,11 @@ const StatementImporter = () => {
     });
     const status = await getStatementStatus(rows.map((row) => row.key));
     if (status) setImported(status.imported);
+    setIntentPick({});
     getOpenPayIntents("MP").then((list) => setIntents(list ?? []));
   };
 
-  const columnSelect = (
-    value: number,
-    onChange: (value: number) => void,
-    allowNone = false,
-  ) => (
+  const columnSelect = (value: number, onChange: (value: number) => void, allowNone = false) => (
     <select
       className={selectClass}
       value={value}
@@ -165,16 +161,10 @@ const StatementImporter = () => {
     <div className="space-y-4">
       <Card className="p-4 space-y-2">
         <Label htmlFor="statement">Arquivo do extrato (CSV)</Label>
-        <Input
-          id="statement"
-          type="file"
-          accept=".csv,text/csv"
-          onChange={handleFileChange}
-        />
+        <Input id="statement" type="file" accept=".csv,text/csv" onChange={handleFileChange} />
         <p className="text-xs text-muted-foreground">
-          Linhas já lançadas antes aparecem marcadas e não são lançadas de
-          novo. Só entradas de dinheiro (valores positivos) podem ser
-          lançadas.
+          Linhas já lançadas antes aparecem marcadas e não são lançadas de novo. Só entradas de
+          dinheiro (valores positivos) podem ser lançadas.
         </p>
       </Card>
 
@@ -184,39 +174,37 @@ const StatementImporter = () => {
             {fileName}: {rows.length} linhas com data
           </p>
           <details>
-            <summary className="text-sm cursor-pointer">
-              Colunas do arquivo
-            </summary>
+            <summary className="text-sm cursor-pointer">Colunas do arquivo</summary>
             <div className="grid gap-2 sm:grid-cols-2 mt-2 text-sm">
               <div>
                 Data
-                {columnSelect(columns.date, (date) =>
-                  setColumns({ ...columns, date }),
-                )}
+                {columnSelect(columns.date, (date) => setColumns({ ...columns, date }))}
               </div>
               <div>
                 Valor
-                {columnSelect(columns.value, (value) =>
-                  setColumns({ ...columns, value }),
-                )}
+                {columnSelect(columns.value, (value) => setColumns({ ...columns, value }))}
               </div>
               <div>
                 Nome (parte 1)
-                {columnSelect(columns.name[0] ?? -1, (first) =>
-                  setColumns({
-                    ...columns,
-                    name: [first, columns.name[1] ?? -1].filter((i) => i >= 0),
-                  }),
+                {columnSelect(
+                  columns.name[0] ?? -1,
+                  (first) =>
+                    setColumns({
+                      ...columns,
+                      name: [first, columns.name[1] ?? -1].filter((i) => i >= 0),
+                    }),
                   true,
                 )}
               </div>
               <div>
                 Nome (parte 2)
-                {columnSelect(columns.name[1] ?? -1, (second) =>
-                  setColumns({
-                    ...columns,
-                    name: [columns.name[0] ?? -1, second].filter((i) => i >= 0),
-                  }),
+                {columnSelect(
+                  columns.name[1] ?? -1,
+                  (second) =>
+                    setColumns({
+                      ...columns,
+                      name: [columns.name[0] ?? -1, second].filter((i) => i >= 0),
+                    }),
                   true,
                 )}
               </div>
@@ -243,30 +231,20 @@ const StatementImporter = () => {
                 const done = row.key in imported;
                 const disabled = !canImport(row);
                 return (
-                  <TableRow
-                    key={row.key}
-                    className={disabled ? "opacity-50" : ""}
-                  >
+                  <TableRow key={row.key} className={disabled ? "opacity-50" : ""}>
                     <TableCell className="text-nowrap">{row.date}</TableCell>
                     <TableCell>{row.name}</TableCell>
                     <TableCell className="text-right text-nowrap">
-                      {Number.isFinite(row.value)
-                        ? BRL.format(row.value)
-                        : "?"}
+                      {Number.isFinite(row.value) ? BRL.format(row.value) : "?"}
                     </TableCell>
                     <TableCell>
                       {done ? (
                         <span className="text-sm">
-                          Lançado para{" "}
-                          <span className="font-semibold">
-                            {imported[row.key]}
-                          </span>
+                          Lançado para <span className="font-semibold">{imported[row.key]}</span>
                         </span>
                       ) : disabled ? (
                         <span className="text-sm">
-                          {Number.isFinite(row.value)
-                            ? "Saída, não lança"
-                            : "Valor inválido"}
+                          {Number.isFinite(row.value) ? "Saída, não lança" : "Valor inválido"}
                         </span>
                       ) : (
                         <select
@@ -287,18 +265,17 @@ const StatementImporter = () => {
                           ))}
                         </select>
                       )}
-                      {!done && intentFor[row.key] ? (
-                        <label className="mt-1 flex items-center gap-1 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={!skipIntent[row.key]}
-                            onChange={(e) =>
-                              setSkipIntent({ ...skipIntent, [row.key]: !e.target.checked })
-                            }
-                          />
-                          {BRL.format(intentFor[row.key].value)} vai para{" "}
-                          {intentFor[row.key].targetName} (pagou para alguém)
-                        </label>
+                      {!done ? (
+                        <PayIntentChoices
+                          options={intentOptions(row.key)}
+                          isChecked={(id) => isPicked(row.key, id)}
+                          onToggle={(id, on) =>
+                            setIntentPick({
+                              ...intentPick,
+                              [row.key]: { ...intentPick[row.key], [id]: on },
+                            })
+                          }
+                        />
                       ) : (
                         <></>
                       )}
@@ -320,14 +297,12 @@ const StatementImporter = () => {
               <AlertDialogContent>
                 <AlertDialogTitle>Lançar pagamentos?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {toImport.length} pagamentos, total de {BRL.format(total)},
-                  vão entrar como crédito no saldo de cada usuário escolhido.
+                  {toImport.length} pagamentos, total de {BRL.format(total)}, vão entrar como
+                  crédito no saldo de cada usuário escolhido.
                 </AlertDialogDescription>
                 <div className="flex justify-end gap-2">
                   <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleImportClick}>
-                    Lançar
-                  </AlertDialogAction>
+                  <AlertDialogAction onClick={handleImportClick}>Lançar</AlertDialogAction>
                 </div>
               </AlertDialogContent>
             </AlertDialog>

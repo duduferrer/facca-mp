@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/prisma";
 import { approvedMacTxt, sha256 } from "@/lib/macTxt";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,18 @@ const candidates = (token: string) => {
 
 // 401 com o motivo no corpo, no cabeçalho X-Facca-Erro e no log da Vercel.
 // O WWW-Authenticate faz o wget do OpenWrt repetir o GET com a senha.
-const refuse = (req: NextRequest, reason: "sem-token" | "token-desconhecido", token: string) => {
+const refuse = async (
+  req: NextRequest,
+  reason: "sem-token" | "token-desconhecido",
+  token: string,
+) => {
+  await audit({
+    action: "roteador.baixar-lista",
+    actor: null,
+    target: { type: "roteador" },
+    error: reason,
+    userAgent: req.headers.get("user-agent"),
+  });
   console.warn("[routers/mac] 401", {
     reason,
     method: req.method,
@@ -72,9 +84,20 @@ const handle = async (req: NextRequest) => {
   if (!router) return refuse(req, "token-desconhecido", token);
 
   const txt = await approvedMacTxt();
+  const hash = sha256(txt);
+  // Só registra quando a lista mudou (o roteador busca a cada 5 minutos)
+  if (router.lastHash != hash) {
+    await audit({
+      action: "roteador.baixar-lista",
+      actor: null,
+      target: { type: "roteador", id: router.id, name: router.name },
+      details: { macs: txt ? txt.trim().split("\n").length : 0 },
+      userAgent: req.headers.get("user-agent"),
+    });
+  }
   await db.macRouter.update({
     where: { id: router.id },
-    data: { lastFetchAt: new Date(), lastHash: sha256(txt) },
+    data: { lastFetchAt: new Date(), lastHash: hash },
   });
   return new NextResponse(txt, {
     status: 200,

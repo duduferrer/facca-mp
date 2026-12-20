@@ -44,6 +44,13 @@ describe("lista de quem deve (para todos)", () => {
       { name: "Ana", debt: 12.5, isMe: true },
     ]);
     expect(JSON.stringify(lists)).not.toContain("@");
+    // A FACCA mudou com o saldo inicial; no MP ainda não houve compra nem lançamento
+    expect(Date.now() - Date.parse(lists!.faccaUpdatedAt!)).toBeLessThan(60_000);
+    expect(lists?.mpUpdatedAt).toBeNull();
+    await db.financialOperation.create({
+      data: { value: 5, type: "PAYMENT", userID: ana.id, transactionBy: manager.id },
+    });
+    expect((await getDebtorsLists())?.mpUpdatedAt).not.toBeNull();
     expect(await getMyFaccaBalance()).toBe(-20);
   });
 

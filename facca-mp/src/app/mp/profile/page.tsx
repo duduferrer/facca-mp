@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import StatementTableFrame from "./ui/statementTableFrame";
 import NotificationSettings from "@/components/notificationSettings";
+import FaccaName from "./ui/faccaName";
 export const dynamic = "force-dynamic";
 const Profile = () => {
   const { data } = useSession();
@@ -35,6 +36,7 @@ const Profile = () => {
           )}
           <div className="mt-10">
             <p>E-mail: {data?.user.email}</p>
+            <FaccaName />
             <p>
               Saldo:{" "}
               {Number(data?.user.balance) > 0 ? (

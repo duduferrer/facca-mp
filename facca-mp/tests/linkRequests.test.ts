@@ -7,6 +7,7 @@ import {
   approveLinkRequest,
   cancelMyLinkRequest,
   getLinkRequests,
+  getMyFaccaName,
   getMyLinkState,
   rejectLinkRequest,
   requestMemberLink,
@@ -27,6 +28,7 @@ describe("pedido para ligar a conta a um nome da FACCA", () => {
     const { boss, ana, member } = await setup();
     const ANA = await member("ANA");
     loginAs(ana.id);
+    expect(await getMyFaccaName()).toBeNull();
     let state = await getMyLinkState();
     expect(state?.options.map((o) => o.name)).toEqual(["ANA", "BIA", "CADU"]);
     expect(await requestMemberLink(ANA.id)).toEqual({ ok: true });
@@ -50,6 +52,7 @@ describe("pedido para ligar a conta a um nome da FACCA", () => {
 
     loginAs(ana.id);
     expect(await getMyLinkState()).toMatchObject({ linkedTo: "ANA" });
+    expect(await getMyFaccaName()).toBe("ANA");
     expect(await requestMemberLink((await member("BIA")).id)).toMatchObject({ ok: false });
   });
 

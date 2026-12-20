@@ -8,50 +8,45 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BRL } from "@/app/utils/convertAsCurrency";
-import { FinancialOperation } from "@prisma/client";
-import getUserStatement from "@/app/utils/db/getUserStatement";
+import { getMyStatement, StatementRow } from "@/app/utils/db/myStatement";
 import { useEffect, useState } from "react";
 
-const StatementTable = ({ userID }: { userID: string | undefined }) => {
-  const [data, setData] = useState<FinancialOperation[]>([]);
+const kindText = { MP: "MP", FACCA: "FACCA", OTHER: "Outra pessoa" };
+const br = (day: string) => day.split("-").reverse().join("/");
+
+// Extrato do perfil: MP, FACCA e o que foi pago para outra pessoa.
+const StatementTable = () => {
+  const [rows, setRows] = useState<StatementRow[] | null>();
   useEffect(() => {
-    if (!userID) {
-      <p>Usuário nao encontrado</p>;
-    } else {
-      const fetchData = async () => {
-        const statementData = await getUserStatement(userID);
-        setData(statementData);
-      };
-      fetchData();
-    }
-  }, [userID]);
+    getMyStatement().then(setRows);
+  }, []);
+  if (rows === undefined) return <p className="text-sm">Carregando…</p>;
+  if (!rows?.length) return <p className="text-sm text-secondary-foreground">Nenhum lançamento.</p>;
   return (
-    <Table className="">
-      <TableHeader className="">
-        <TableRow className="">
+    <Table>
+      <TableHeader>
+        <TableRow>
           <TableHead>Data</TableHead>
+          <TableHead>Para</TableHead>
           <TableHead className="text-center">Valor</TableHead>
           <TableHead className="text-center">Observação</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {data.map((operation) => {
-          const opType =
-            operation.type == "REFUND" ? "text-green-400" : "text-red-400";
-          return (
-            <TableRow className={opType} key={operation.id}>
-              <TableCell className="text-left">
-                {operation.timeStamp.toLocaleDateString()}
-              </TableCell>
-              <TableCell className="text-center">
-                {BRL.format(Number(operation.value))}
-              </TableCell>
-              <TableCell className="text-left">
-                {operation.observation}
-              </TableCell>
-            </TableRow>
-          );
-        })}
+        {rows.map((row) => (
+          <TableRow
+            key={`${row.kind}-${row.id}`}
+            className={row.direction == "in" ? "text-green-400" : "text-red-400"}
+          >
+            <TableCell className="text-left">{br(row.date)}</TableCell>
+            <TableCell className="text-left">{kindText[row.kind]}</TableCell>
+            <TableCell className="text-center">
+              {row.direction == "out" ? "-" : ""}
+              {BRL.format(row.value)}
+            </TableCell>
+            <TableCell className="text-left">{row.description}</TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
   );

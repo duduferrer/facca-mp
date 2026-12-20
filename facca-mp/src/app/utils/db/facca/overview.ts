@@ -15,10 +15,13 @@ export interface OverviewMember {
   fees: (number | null)[]; // 12 meses; null = não cobra
   total: number;
   balance: number; // saldo até hoje; negativo = deve
+  payments: { date: string; value: number }[]; // pagamentos do ano
 }
 
 export interface FaccaOverview {
   year: number;
+  /** Anos que dá para escolher (com mensalidade, pagamento ou extra). */
+  years: number[];
   isManager: boolean;
   members: OverviewMember[];
   me: {
@@ -115,11 +118,23 @@ export const getFaccaOverview = async (
         })),
       };
     }
-    return { id: member.id, name: member.name, fees, total, balance };
+    const payments = member.payments
+      .filter((p) => p.date.getUTCFullYear() == y)
+      .map((p) => ({ date: p.date.toISOString().slice(0, 10), value: Number(p.value) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    return { id: member.id, name: member.name, fees, total, balance, payments };
   });
+
+  const years = new Set<number>([today.year, y, ...Object.keys(feesByYear).map(Number)]);
+  for (const member of members) {
+    if (member.userId != user.id) continue;
+    member.payments.forEach((p) => years.add(p.date.getUTCFullYear()));
+    member.extras.forEach((e) => years.add(e.date.getUTCFullYear()));
+  }
 
   return {
     year: y,
+    years: [...years].sort((a, b) => b - a),
     isManager: canManage(user.role),
     members: list.filter((m) => m.fees.some((f) => f !== null)),
     me,

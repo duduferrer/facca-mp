@@ -37,6 +37,10 @@ export const loadFeesByYear = async () => {
   return feesByYear;
 };
 
+/** Dia (AAAA-MM-DD) de um instante, no horário de Brasília. */
+const dayInBrazil = (date: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date);
+
 // Fim usado para um afastamento longo que ainda não acabou
 const OPEN_END = new Date(Date.UTC(2100, 11, 31));
 
@@ -65,11 +69,17 @@ export const balanceOf = (
     ? { year: member.opening.year, value: Number(member.opening.value) }
     : null;
   // Pagamentos contam a partir do ano do saldo inicial (os anteriores já
-  // estão nele)
+  // estão nele), e também os feitos a partir do dia em que o saldo inicial
+  // foi trazido para o site: esses já não estão na planilha.
   const startYear = opening?.year ?? 0;
+  const openingDay = member.opening ? dayInBrazil(member.opening.createdAt) : null;
   const payments = roundMoney(
     member.payments
-      .filter((p) => p.date.getUTCFullYear() >= startYear)
+      .filter(
+        (p) =>
+          p.date.getUTCFullYear() >= startYear ||
+          (openingDay !== null && p.date.toISOString().slice(0, 10) >= openingDay),
+      )
       .reduce((sum, p) => sum + Number(p.value), 0) +
       // Extras são sempre lançados pelo site (a planilha só traz o saldo
       // final), então todos contam, qualquer que seja a data

@@ -107,7 +107,8 @@ export const applyOpeningBalances = async (
             value: row.balance,
             createdById: manager.id,
           },
-          update: { year, value: row.balance, createdById: manager.id },
+          // A data marca até quando a planilha vale (pagamentos depois dela contam)
+          update: { year, value: row.balance, createdById: manager.id, createdAt: new Date() },
         });
         updated++;
       }

@@ -13,6 +13,7 @@ import {
 } from "@/app/utils/db/facca/absences";
 import { getFaccaMembers, ManagedMember } from "@/app/utils/db/facca/members";
 import { formatDayBR, parseDay } from "@/lib/faccaFees";
+import ScaleImport from "./scaleImport";
 
 const selectClass =
   "h-10 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -111,6 +112,7 @@ const AbsencesManager = () => {
           <p className="text-sm text-secondary-foreground">Nada esperando.</p>
         )}
       </Card>
+      <ScaleImport onDone={load} />
       <Card className="p-4">
         <form onSubmit={handleCreate} className="space-y-2">
           <h2 className="font-semibold">Lançar afastamento (já aprovado)</h2>

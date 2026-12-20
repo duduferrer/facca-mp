@@ -61,7 +61,7 @@ const links = [
   {
     href: "/facca/manager/absences",
     label: "Afastamentos",
-    description: "Aprovar os afastamentos registrados e lançar novos",
+    description: "Aprovar os afastamentos, lançar novos ou colar os da escala",
     icon: CalendarOffIcon,
   },
   {

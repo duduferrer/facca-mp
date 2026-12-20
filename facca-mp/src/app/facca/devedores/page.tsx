@@ -50,9 +50,14 @@ const List = ({
         <table className="w-full text-sm">
           <tbody>
             {debtors.map((d, i) => (
-              <tr key={i} className={`border-b last:border-0 ${d.isMe ? "font-semibold" : ""}`}>
-                <td className="py-1">{d.name}</td>
-                <td className="py-1 text-right text-red-600">{BRL.format(d.debt)}</td>
+              <tr
+                key={i}
+                className={`border-b last:border-0 ${d.isMe ? "bg-amber-400/25 font-extrabold" : ""}`}
+              >
+                <td className={`py-1 ${d.isMe ? "pl-2" : ""}`}>{d.name}</td>
+                <td className={`py-1 text-right text-red-600 ${d.isMe ? "pr-2" : ""}`}>
+                  {BRL.format(d.debt)}
+                </td>
               </tr>
             ))}
           </tbody>

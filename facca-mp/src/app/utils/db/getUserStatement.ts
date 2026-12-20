@@ -12,6 +12,8 @@ const getUserStatement = async (userID: string) => {
         equals: userID,
       },
     },
+    // Os mais recentes primeiro
+    orderBy: { timeStamp: "desc" },
   });
   return statement;
 };

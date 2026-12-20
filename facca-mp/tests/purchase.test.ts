@@ -117,6 +117,18 @@ describe("ver compras e extrato", () => {
     expect(await getUserStatement(other.id)).toHaveLength(1);
     loginAs(master.id);
     expect(await getUserStatement(other.id)).toHaveLength(1);
+    // Os mais recentes aparecem primeiro
+    await createFinancialOp({
+      userId: other.id,
+      type: "PAYMENT",
+      value: 10,
+      observation: "depois",
+      transactionBy: "ignorado",
+    });
+    expect((await getUserStatement(other.id)).map((op) => op.observation)).toEqual([
+      "depois",
+      "pix",
+    ]);
   });
 });
 

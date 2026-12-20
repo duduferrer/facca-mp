@@ -6,12 +6,42 @@ import LoginButton from "../ui/loginButton";
 export const metadata = { title: "Quem deve" };
 export const dynamic = "force-dynamic";
 
-const List = ({ title, debtors }: { title: string; debtors: PublicDebtor[] }) => {
+// Data e hora no horário de Brasília, ex.: "19/12/2026 às 22:15"
+const when = (iso: string) => {
+  const parts = new Date(iso).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return parts.replace(", ", " às ");
+};
+
+const List = ({
+  title,
+  debtors,
+  updatedAt,
+}: {
+  title: string;
+  debtors: PublicDebtor[];
+  updatedAt: string | null;
+}) => {
   const total = debtors.reduce((sum, d) => sum + d.debt, 0);
   return (
     <Card className="p-4">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="font-semibold">{title}</h2>
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <h2 className="font-semibold">
+          {title}
+          {updatedAt ? (
+            <span className="ml-2 text-xs font-normal text-secondary-foreground">
+              atualizado em {when(updatedAt)}
+            </span>
+          ) : (
+            <></>
+          )}
+        </h2>
         <span className="text-sm text-secondary-foreground">
           {debtors.length ? `Total ${BRL.format(total)}` : ""}
         </span>
@@ -41,8 +71,8 @@ const DebtorsPage = async () => {
       <h1 className="text-2xl font-bold">Quem deve</h1>
       {lists ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <List title="FACCA" debtors={lists.facca} />
-          <List title="Marketplace" debtors={lists.mp} />
+          <List title="FACCA" debtors={lists.facca} updatedAt={lists.faccaUpdatedAt} />
+          <List title="Marketplace" debtors={lists.mp} updatedAt={lists.mpUpdatedAt} />
         </div>
       ) : (
         <Card className="space-y-4 p-4">

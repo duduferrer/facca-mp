@@ -7,7 +7,9 @@ import { BRL } from "@/app/utils/convertAsCurrency";
 import { MONTHS } from "@/lib/faccaFees";
 import LoginButton from "./ui/loginButton";
 import LinkRequestCard from "./ui/linkRequestCard";
+import MembersTable from "./ui/membersTable";
 import MyAbsences from "./ui/myAbsences";
+import YearSelect from "./ui/yearSelect";
 import ReturnButton from "./ui/returnButton";
 
 export const metadata = { title: "FACCA" };
@@ -40,7 +42,7 @@ const FaccaPage = async ({
     );
   }
 
-  const { year, me, members, isManager } = overview;
+  const { year, years, me, members, isManager } = overview;
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 pt-4 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -93,9 +95,6 @@ const FaccaPage = async ({
               {me.balance < 0
                 ? `Você deve ${BRL.format(-me.balance)}. Pague pelo Pix da FACCA no menu.`
                 : "Nada pendente."}
-              {me.opening
-                ? ` Inclui o saldo de ${BRL.format(me.opening.value)} trazido de ${me.opening.year - 1}.`
-                : ""}
             </p>
             <h2 className="mb-2 font-semibold">
               Suas mensalidades em {year}
@@ -114,6 +113,10 @@ const FaccaPage = async ({
                 </tr>
               </tbody>
             </table>
+            <div className="mt-4 flex items-center gap-2 text-sm">
+              <span>Pagamentos e extras de</span>
+              <YearSelect year={year} years={years} />
+            </div>
             {me.extras.length ? (
               <>
                 <h2 className="mb-2 mt-4 font-semibold">
@@ -165,51 +168,12 @@ const FaccaPage = async ({
       )}
 
       <Card className="p-4">
-        <h2 className="mb-2 font-semibold">Mensalidades de {year}</h2>
+        <h2 className="font-semibold">Mensalidades de {year}</h2>
+        <p className="mb-2 text-xs text-secondary-foreground">
+          Toque no nome para ver os pagamentos de cada mês.
+        </p>
         {members.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className="sticky left-0 bg-card py-1 pr-3">Nome</th>
-                  {MONTHS.map((month) => (
-                    <th key={month} className="px-2 py-1 text-right">
-                      {month.slice(0, 3)}
-                    </th>
-                  ))}
-                  <th className="px-2 py-1 text-right">Total</th>
-                  <th className="px-2 py-1 text-right">Saldo hoje</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((member) => (
-                  <tr
-                    key={member.id}
-                    className={`border-b last:border-0 ${
-                      member.id == me?.memberId ? "font-semibold" : ""
-                    }`}
-                  >
-                    <td className="sticky left-0 bg-card py-1 pr-3">
-                      {member.name}
-                    </td>
-                    {member.fees.map((fee, i) => (
-                      <td key={i} className="px-2 py-1 text-right">
-                        {money(fee)}
-                      </td>
-                    ))}
-                    <td className="px-2 py-1 text-right">
-                      {BRL.format(member.total)}
-                    </td>
-                    <td
-                      className={`px-2 py-1 text-right ${balanceClass(member.balance)}`}
-                    >
-                      {BRL.format(member.balance)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <MembersTable members={members} year={year} meId={me?.memberId} />
         ) : (
           <p className="text-sm text-secondary-foreground">
             Nenhuma mensalidade neste ano.

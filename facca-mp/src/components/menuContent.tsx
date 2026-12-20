@@ -220,12 +220,9 @@ const MenuContent = () => {
                 pix={Number(amount) < 0 ? generatePixMP(amount, userId) : null}
                 title={`Pix do marketplace: ${BRL.format(Math.abs(Number(amount)))}`}
                 emptyMessage="Não há valores pendentes no marketplace"
-              />
-            ) : (
-              <></>
-            )}
-            {beta && paymentVisible ? (
-              <PayForSomeone kind="MP" userId={userId} />
+              >
+                {beta ? <PayForSomeone kind="MP" userId={userId} /> : null}
+              </PaymentQrCode>
             ) : (
               <></>
             )}
@@ -252,12 +249,9 @@ const MenuContent = () => {
                         : "Pix da FACCA (digite o valor no app do banco)"
                     }
                     emptyMessage="Pix da FACCA não configurado"
-                  />
-                ) : (
-                  <></>
-                )}
-                {faccaPaymentVisible ? (
-                  <PayForSomeone kind="FACCA" userId={userId} />
+                  >
+                    <PayForSomeone kind="FACCA" userId={userId} />
+                  </PaymentQrCode>
                 ) : (
                   <></>
                 )}

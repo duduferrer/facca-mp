@@ -128,8 +128,8 @@ export default function HomeClient({
   return (
     <>
       {/* faixa na cor do cabeçalho, que some no fundo, como a faixa amarela do Mercado Livre */}
-      <div className="bg-gradient-to-b from-card from-60% to-background px-3 pb-4 md:px-6">
-        <div className="mx-auto max-w-6xl">{top}</div>
+      <div className="bg-gradient-to-b from-card from-60% to-background pb-4">
+        <div className="mx-auto max-w-6xl px-3 md:px-6">{top}</div>
       </div>
       <div className="mx-auto max-w-6xl px-2 md:px-6">
         {children}

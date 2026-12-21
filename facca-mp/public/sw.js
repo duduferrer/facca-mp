@@ -62,9 +62,40 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Endereço do aviso sempre no domínio deste app (mesmo que o servidor tenha
+// mandado outro, como www ou uma prévia), para abrir dentro do app instalado.
+const sameOrigin = (target) => {
+  try {
+    const u = new URL(target || "/", self.location.origin);
+    return self.location.origin + u.pathname + u.search + u.hash;
+  } catch (e) {
+    return self.location.origin + "/";
+  }
+};
+
+// Toque no aviso: usa a janela do app que já está aberta (se houver) e leva
+// para a página do aviso; só abre uma janela nova se o app estiver fechado.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const { url, pixUrl } = event.notification.data || {};
-  const target = event.action == "pix" && pixUrl ? pixUrl : pixUrl || url || "/";
-  event.waitUntil(self.clients.openWindow(target));
+  const target = sameOrigin(event.action == "pix" && pixUrl ? pixUrl : pixUrl || url || "/");
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then(async (windows) => {
+        const open = windows.find((w) => w.url.startsWith(self.location.origin));
+        if (open) {
+          try {
+            // Foca primeiro: o navegador só deixa focar logo após o toque.
+            const focused = await open.focus();
+            if (focused.url == target) return focused;
+            const moved = await focused.navigate(target);
+            if (moved) return moved;
+          } catch (e) {
+            // janela não deixou focar ou navegar: cai para abrir uma nova
+          }
+        }
+        return self.clients.openWindow(target);
+      }),
+  );
 });

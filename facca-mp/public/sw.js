@@ -83,7 +83,8 @@ self.addEventListener("notificationclick", (event) => {
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then(async (windows) => {
-        const open = windows.find((w) => w.url.startsWith(self.location.origin));
+        // Só a janela do próprio app (domínio exato, nunca outro site *.facca*).
+        const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
         if (open) {
           try {
             // Foca primeiro: o navegador só deixa focar logo após o toque.

@@ -9,19 +9,19 @@ import {
   ReceiptIcon,
   LogInIcon,
   LogOutIcon,
-  MoonIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   StoreIcon,
   WifiIcon,
 } from "lucide-react";
-import { SheetClose, SheetContent, SheetHeader } from "./ui/sheet";
-import { Switch } from "./ui/switch";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { SheetClose, SheetContent, SheetTitle } from "./ui/sheet";
+import ThemeSwitch from "./themeSwitch";
+import UserAvatar from "./userAvatar";
+import { sheetRowClass } from "./profileSheet";
+import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { signIn, signOut, useSession } from "next-auth/react";
-import { useTheme } from "next-themes";
-import { useState, useEffect, useContext } from "react";
+import { useState, useEffect, useContext, ReactNode } from "react";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import { CartContext } from "@/app/providers/cartProvider";
 import Link from "next/link";
@@ -32,6 +32,24 @@ import { generatePixFacca, generatePixMP } from "@/app/utils/pixGenerator";
 import { canManage } from "@/lib/roles";
 import { getMyFaccaBalance } from "@/app/utils/db/debtorsList";
 import { getMyBetaAccess } from "@/app/utils/db/beta";
+
+const Row = ({
+  href,
+  icon,
+  children,
+}: {
+  href: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) => (
+  <SheetClose asChild>
+    <Link href={href} className={sheetRowClass}>
+      {icon}
+      {children}
+    </Link>
+  </SheetClose>
+);
+const iconClass = "size-5 shrink-0";
 
 const MenuContent = () => {
   const { setProducts, products } = useContext(CartContext);
@@ -57,8 +75,6 @@ const MenuContent = () => {
     setFaccaPaymentVisible(!faccaPaymentVisible);
   };
   const { status, data } = useSession();
-  const { setTheme, theme } = useTheme();
-  const [isChecked, setChecked] = useState(false);
 
   const [balance, setBalance] = useState(
     BRL.format(Number(data?.user.balance)),
@@ -81,140 +97,65 @@ const MenuContent = () => {
     }
   }, [status]);
 
-  useEffect(() => {
-    theme == "dark" ? setChecked(true) : setChecked(false);
-  }, []);
-  useEffect(() => {
-    isChecked ? setTheme("dark") : setTheme("light");
-    localStorage.setItem("theme-isChecked", isChecked.toString());
-  }, [isChecked]);
 
+  // "Mais": a lista completa, em linhas com ícone, como a aba "Mais" do Mercado Livre.
   return (
-    <SheetContent side={"left"} className="justify-center overflow-auto">
-      <div className="flex items-center justify-between mb-12 mt-5">
-        <SheetHeader className="text-2xl font-bold">Menu</SheetHeader>
-        <div className="flex gap-2 items-center">
-          <Switch onCheckedChange={setChecked} checked={isChecked} />
-          <MoonIcon size={20} />
-        </div>
-      </div>
-      <div className="mt-4 flex flex-col">
+    <SheetContent side={"right"} className="w-full overflow-auto px-4 sm:max-w-sm">
+      <SheetTitle className="mb-4 mt-1 text-2xl">Mais</SheetTitle>
+      {status == "unauthenticated" ? (
         <div className="mb-4">
-          {status == "unauthenticated" ? (
-            <div>
-              <p className="font-bold">Bem-vindo! </p>
-              <p>
-                Clique em <span className="font-semibold">Entrar</span> para
-                fazer login.{" "}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-4">
-                <Avatar>
-                  <AvatarImage
-                    src={data?.user?.image?.toString()}
-                    alt={data?.user?.name?.toString().split(" ")[0]}
-                  />
-                  <AvatarFallback>
-                    {data?.user?.name?.toString().slice(0, 1).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <p>
-                  Olá,{" "}
-                  <span className="font-semibold">
-                    {data?.user?.name?.toString().split(" ")[0].toUpperCase()}!
-                  </span>
-                </p>
-              </div>
-              <div className="py-5 space-y-1">
-                <p>
-                  Saldo MP:{" "}
-                  <span className="font-semibold text-lg">{balance}</span>
-                </p>
-                {beta && faccaBalance !== undefined && faccaBalance !== null ? (
-                  <p>
-                    Saldo FACCA:{" "}
-                    <span
-                      className={`font-semibold text-lg ${faccaBalance < 0 ? "text-destructive" : ""}`}
-                    >
-                      {BRL.format(faccaBalance)}
-                    </span>
-                  </p>
-                ) : (
-                  <></>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-        {status == "unauthenticated" ? (
-          <Button variant={"outline"} onClick={handleLoginClick}>
+          <p className="font-bold">Bem-vindo!</p>
+          <p className="mb-4">
+            Toque em <span className="font-semibold">Entrar</span> para fazer login.
+          </p>
+          <Button className="h-12 w-full text-base" onClick={handleLoginClick}>
             <LogInIcon className="mr-2" /> Entrar
           </Button>
-        ) : (
-          <div>
-            <SheetClose asChild>
-              <Link href={"/mp/purchases"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <ShoppingBagIcon className="mr-2" /> Compras
-                </Button>
-              </Link>
-            </SheetClose>
-            <SheetClose asChild>
-              <Link href={"/mp/profile"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <CircleUserRound className="mr-2" /> Perfil
-                </Button>
-              </Link>
-            </SheetClose>
-            {canManage(data?.user.role) ? (
-              <SheetClose asChild>
-                <Link href={"/mp/manager"}>
-                  <Button className="w-full mb-2" variant={"outline"}>
-                    <ShieldCheckIcon className="mr-2" /> Gerência
-                  </Button>
-                </Link>
-              </SheetClose>
+        </div>
+      ) : (
+        <div className="mb-2 flex items-center gap-3 rounded-xl bg-card p-3">
+          <UserAvatar name={data?.user?.name} className="size-12" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">
+              Olá, {data?.user?.name?.toString().split(" ")[0]}!
+            </p>
+            <p className="text-sm">
+              Saldo MP:{" "}
+              <span className={cn("font-bold", Number(amount) < 0 && "text-destructive")}>
+                {balance}
+              </span>
+            </p>
+            {beta && faccaBalance !== undefined && faccaBalance !== null ? (
+              <p className="text-sm">
+                Saldo FACCA:{" "}
+                <span className={cn("font-bold", faccaBalance < 0 && "text-destructive")}>
+                  {BRL.format(faccaBalance)}
+                </span>
+              </p>
             ) : (
               <></>
             )}
-            <SheetClose asChild>
-              <Link href={"/mp"}>
-                <Button className="w-full mb-2" variant={"outline"}>
-                  <StoreIcon className="mr-2" /> Marketplace
-                </Button>
-              </Link>
-            </SheetClose>
-            {beta ? (
-              <>
-                <SheetClose asChild>
-                  <Link href={"/facca"}>
-                    <Button className="w-full mb-2" variant={"outline"}>
-                      <LandmarkIcon className="mr-2" /> FACCA
-                    </Button>
-                  </Link>
-                </SheetClose>
-                <SheetClose asChild>
-                  <Link href={"/facca/devedores"}>
-                    <Button className="w-full mb-2" variant={"outline"}>
-                      <ListOrderedIcon className="mr-2" /> Quem deve
-                    </Button>
-                  </Link>
-                </SheetClose>
-              </>
-            ) : (
-              <></>
-            )}
-
-            <Button
-              className="w-full mb-2"
-              variant={"outline"}
-              onClick={handlePaymentClick}
-            >
-              <CircleDollarSignIcon className="mr-2" /> Pagar marketplace
-            </Button>
-            {paymentVisible ? (
+          </div>
+        </div>
+      )}
+      {status == "unauthenticated" ? (
+        <></>
+      ) : (
+        <div>
+          <p className="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Loja
+          </p>
+          <Row href="/mp" icon={<StoreIcon className={iconClass} />}>
+            Marketplace
+          </Row>
+          <Row href="/mp/purchases" icon={<ShoppingBagIcon className={iconClass} />}>
+            Compras
+          </Row>
+          <button type="button" className={sheetRowClass} onClick={handlePaymentClick}>
+            <CircleDollarSignIcon className={iconClass} /> Pagar marketplace
+          </button>
+          {paymentVisible ? (
+            <div className="pt-3">
               <PaymentQrCode
                 // Saldo negativo = valor a pagar
                 pix={Number(amount) < 0 ? generatePixMP(amount, userId) : null}
@@ -223,25 +164,30 @@ const MenuContent = () => {
               >
                 {beta ? <PayForSomeone kind="MP" userId={userId} /> : null}
               </PaymentQrCode>
-            ) : (
-              <></>
-            )}
-            {beta ? (
-              <>
-                <Button
-                  className="w-full mb-2"
-                  variant={"outline"}
-                  onClick={handleFaccaPaymentClick}
-                >
-                  <HandCoinsIcon className="mr-2" /> Pagar FACCA
-                </Button>
-                {faccaPaymentVisible ? (
+            </div>
+          ) : (
+            <></>
+          )}
+          {beta ? (
+            <>
+              <p className="border-t px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                FACCA
+              </p>
+              <Row href="/facca" icon={<LandmarkIcon className={iconClass} />}>
+                FACCA
+              </Row>
+              <Row href="/facca/devedores" icon={<ListOrderedIcon className={iconClass} />}>
+                Quem deve
+              </Row>
+              <button type="button" className={sheetRowClass} onClick={handleFaccaPaymentClick}>
+                <HandCoinsIcon className={iconClass} /> Pagar FACCA
+              </button>
+              {faccaPaymentVisible ? (
+                <div className="pt-3">
                   <PaymentQrCode
                     // Membro devendo: Pix já com o valor. Senão, Pix sem valor.
                     pix={generatePixFacca(
-                      faccaBalance && faccaBalance < 0
-                        ? String(-faccaBalance)
-                        : undefined,
+                      faccaBalance && faccaBalance < 0 ? String(-faccaBalance) : undefined,
                     )}
                     title={
                       faccaBalance && faccaBalance < 0
@@ -252,49 +198,55 @@ const MenuContent = () => {
                   >
                     <PayForSomeone kind="FACCA" userId={userId} />
                   </PaymentQrCode>
-                ) : (
-                  <></>
-                )}
-                <SheetClose asChild>
-                  <Link href={"/facca/transferir"}>
-                    <Button className="w-full mb-2" variant={"outline"}>
-                      <ArrowLeftRightIcon className="mr-2" /> Transferir saldo
-                    </Button>
-                  </Link>
-                </SheetClose>
-                <SheetClose asChild>
-                  <Link href={"/mp/dispositivos"}>
-                    <Button className="w-full mb-2" variant={"outline"}>
-                      <WifiIcon className="mr-2" /> Meus dispositivos (Wi-Fi)
-                    </Button>
-                  </Link>
-                </SheetClose>
-                <SheetClose asChild>
-                  <Link href={"/facca/reembolso"}>
-                    <Button className="w-full mb-2" variant={"outline"}>
-                      <ReceiptIcon className="mr-2" /> Reembolso
-                    </Button>
-                  </Link>
-                </SheetClose>
-              </>
-            ) : (
-              <></>
-            )}
-            <InstallAppButton />
-            <Button
-              className="w-full mb-2"
-              variant={"outline"}
-              onClick={handleLogoutClick}
-            >
-              <LogOutIcon className="mr-2" /> Sair
-            </Button>
-          </div>
+                </div>
+              ) : (
+                <></>
+              )}
+              <Row href="/facca/transferir" icon={<ArrowLeftRightIcon className={iconClass} />}>
+                Transferir saldo
+              </Row>
+              <Row href="/facca/reembolso" icon={<ReceiptIcon className={iconClass} />}>
+                Reembolso
+              </Row>
+              <Row href="/mp/dispositivos" icon={<WifiIcon className={iconClass} />}>
+                Meus dispositivos (Wi-Fi)
+              </Row>
+            </>
+          ) : (
+            <></>
+          )}
+          <p className="border-t px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Conta
+          </p>
+          <Row href="/mp/profile" icon={<CircleUserRound className={iconClass} />}>
+            Perfil
+          </Row>
+          {canManage(data?.user.role) ? (
+            <Row href="/mp/manager" icon={<ShieldCheckIcon className={iconClass} />}>
+              Gerência
+            </Row>
+          ) : (
+            <></>
+          )}
+        </div>
+      )}
+      <div className={cn(sheetRowClass, "mt-1")}>
+        <ThemeSwitch withLabel />
+      </div>
+      <div className="mt-2 border-t pt-3">
+        <InstallAppButton asRow />
+        {status == "unauthenticated" ? (
+          <></>
+        ) : (
+          <button
+            type="button"
+            className={cn(sheetRowClass, "text-destructive")}
+            onClick={handleLogoutClick}
+          >
+            <LogOutIcon className={iconClass} /> Sair
+          </button>
         )}
       </div>
-      <footer className="text-xs flex absolute bottom-0 w-9/12 justify-between invisible">
-        <Link href={"/policy"}>Politicas de Privacidade</Link>
-        <Link href={"/terms"}>Termos de Serviço</Link>
-      </footer>
     </SheetContent>
   );
 };

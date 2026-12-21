@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import HomeClient from "./homeClient";
 import UpdateToast from "@/components/updateToast";
 import PauseNotice from "@/components/pauseNotice";
+import Shortcuts from "@/components/shortcuts";
 
 export default async function Home() {
   const user = await getCurrentUser();
@@ -16,9 +17,14 @@ export default async function Home() {
         initialHasMore={hasMore}
         categoryName="Produtos"
         category="all"
+        top={
+          <>
+            <Categories />
+            <Shortcuts />
+          </>
+        }
       >
         <PauseNotice />
-        <Categories />
         <UpdateToast />
       </HomeClient>
     </>

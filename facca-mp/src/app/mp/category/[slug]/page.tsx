@@ -26,9 +26,8 @@ const CategoriesPage = async ({ params }: CategoriesPageProps) => {
         initialHasMore={hasMore}
         categoryName={category?.name || "Produtos"}
         category={slug}
-      >
-        <Categories />
-      </HomeClient>
+        top={<Categories />}
+      />
     </>
   );
 };

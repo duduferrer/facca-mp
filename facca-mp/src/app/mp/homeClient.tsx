@@ -1,7 +1,7 @@
 "use client";
 
 import Products from "@/components/productsList";
-import SearchBar from "@/components/searchBar";
+import { useSearch } from "@/app/providers/searchProvider";
 import { useEffect, useRef, useState } from "react";
 import { Product } from "@prisma/client";
 import { fetchProducts } from "@/app/actions/productActions";
@@ -11,7 +11,9 @@ import { Loader2Icon } from "lucide-react";
 type Props = {
   products: Product[];
   initialHasMore: boolean;
-  children: React.ReactNode;
+  /** Faixa do alto: abas de categoria, saldo e atalhos. */
+  top: React.ReactNode;
+  children?: React.ReactNode;
   categoryName: string;
   category: CategoryType;
 };
@@ -20,6 +22,7 @@ export const dynamic = "force-dynamic";
 export default function HomeClient({
   products: initialProducts,
   initialHasMore,
+  top,
   children,
   categoryName,
   category,
@@ -28,7 +31,8 @@ export default function HomeClient({
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [isLoading, setIsLoading] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  // A busca fica no cabeçalho (em todas as páginas); aqui só lemos o texto.
+  const { term: searchTerm, submitCount } = useSearch();
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
@@ -59,6 +63,8 @@ export default function HomeClient({
   useEffect(() => {
     if (!isMountedRef.current) {
       isMountedRef.current = true;
+      // Chegou aqui com busca já digitada (de outra página): busca na hora.
+      if (searchTerm.trim()) runSearch(searchTerm);
       return;
     }
 
@@ -70,12 +76,15 @@ export default function HomeClient({
     return () => clearTimeout(searchTimeoutRef.current);
   }, [searchTerm, category]);
 
-  // Enter: busca na hora, sem esperar
-  const searchNow = () => {
+  // Enter na busca do cabeçalho: busca na hora, sem esperar
+  const lastSubmitRef = useRef(submitCount);
+  useEffect(() => {
+    if (submitCount == lastSubmitRef.current) return;
+    lastSubmitRef.current = submitCount;
     clearTimeout(searchTimeoutRef.current);
     isSearchingRef.current = true;
     runSearch(searchTerm);
-  };
+  }, [submitCount]);
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -115,21 +124,25 @@ export default function HomeClient({
     return () => observer.disconnect();
   }, [hasMore, page, searchTerm, category]);
 
+  const searching = !!searchTerm.trim();
   return (
     <>
-      <div className="px-4">
-        <SearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} onSubmit={searchNow} />
-        <div>{children}</div>
-        <div className="mt-6 p-3 max-w-full block">
-          <h3 className="text-center font-bold mb-2">{categoryName}</h3>
-          <div className="flex justify-center">
-            <Products products={products} />
-          </div>
+      {/* faixa na cor do cabeçalho, que some no fundo, como a faixa amarela do Mercado Livre */}
+      <div className="bg-gradient-to-b from-card from-60% to-background px-3 pb-4 md:px-6">
+        <div className="mx-auto max-w-6xl">{top}</div>
+      </div>
+      <div className="mx-auto max-w-6xl px-2 md:px-6">
+        {children}
+        <div className="mt-2 block max-w-full">
+          <h2 className="mb-3 px-1 text-lg">
+            {searching ? `Resultados para "${searchTerm.trim()}"` : categoryName}
+          </h2>
+          <Products products={products} />
 
           {!isLoading && !products.length ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               Nenhum produto encontrado
-              {searchTerm.trim() ? ` para "${searchTerm.trim()}"` : ""}.
+              {searching ? ` para "${searchTerm.trim()}"` : ""}.
             </p>
           ) : (
             <></>
@@ -152,13 +165,6 @@ export default function HomeClient({
           {!hasMore && !isLoading && products.length > 0 && (
             <p className="text-center text-sm text-muted-foreground py-4">
               Todos os produtos foram carregados
-            </p>
-          )}
-
-          {/* Nenhum resultado encontrado */}
-          {!isLoading && products.length === 0 && (
-            <p className="text-center text-sm text-muted-foreground py-4">
-              Nenhum produto encontrado
             </p>
           )}
         </div>

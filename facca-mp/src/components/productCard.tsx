@@ -1,71 +1,90 @@
 "use client";
-import { Card, CardContent } from "@/components/ui/card";
 import { Product } from "@prisma/client";
 import Image from "next/image";
-import { BRL } from "../app/utils/convertAsCurrency";
-import { CartContext } from "@/app/providers/cartProvider";
+import { PlusIcon } from "lucide-react";
 import { useContext } from "react";
 import { useSession } from "next-auth/react";
+import { CartContext } from "@/app/providers/cartProvider";
+import { BRL } from "../app/utils/convertAsCurrency";
+import Price from "./price";
 
 interface ProductCardProps {
   product: Product;
 }
 
+// Card de produto no jeito de vitrine do Mercado Livre: foto grande em fundo
+// branco, botão redondo de pôr no carrinho no canto da foto, nome em até duas
+// linhas e preço grande. Membro vê o desconto como "X% OFF". Tocar no card
+// também põe uma unidade no carrinho, como já era.
 const ProductCard = ({ product }: ProductCardProps) => {
-  const { increaseQuantity } = useContext(CartContext);
-  const handleCardClick = () => {
-    increaseQuantity({ ...product });
-  };
+  const { increaseQuantity, products } = useContext(CartContext);
   const { data } = useSession();
+  const inCart = products.find((p) => p.id == product.id)?.quantity ?? 0;
+  const add = () => increaseQuantity({ ...product });
+
+  const price = Number(product.sellPrice);
+  const discount = data?.user.member
+    ? Number(process.env.NEXT_PUBLIC_DISCOUNT_PERCENTAGE) || 0
+    : 0;
+  const finalPrice = price - price * discount;
 
   return (
-    <Card
-      className="p-2 min-w-40 max-w-40 h-50 hover:bg-accent/100 hover:text-accent-foreground cursor-pointer active:bg-primary-foreground"
-      onClick={handleCardClick}
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`${product.name}, ${BRL.format(finalPrice)}. Pôr no carrinho`}
+      className="flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-shadow hover:shadow-md active:scale-[0.99]"
+      onClick={add}
+      onKeyDown={(e) => {
+        if (e.key == "Enter" || e.key == " ") {
+          e.preventDefault();
+          add();
+        }
+      }}
     >
-      <CardContent className="p-2">
-        <div className="">
-          <Image
-            className="mx-auto size-20"
-            src={
-              product.imageURL
-                ? (product.imageURL as string)
-                : (process.env.NEXT_PUBLIC_NO_IMAGE_PRODUCT as string)
-            }
-            alt={product.name as string}
-            width={100}
-            height={100}
-          />
-        </div>
-        <div className="justify-between">
-          <div>
-            <p className="text-md font-semibold max-w-36 text-nowrap text-ellipsis overflow-hidden">
-              {product.name}
-            </p>
-            {data?.user.member ? (
-              <div className="flex justify-between">
-                <p className="text-sm font-semibold line-through mt-auto decoration-red-600">
-                  {BRL.format(Number(product.sellPrice))}
-                </p>
-                <p className="text-md font-semibold">
-                  {BRL.format(
-                    Number(product.sellPrice) -
-                      Number(product.sellPrice) *
-                        Number(process.env.NEXT_PUBLIC_DISCOUNT_PERCENTAGE)
-                  )}
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-sm font-semibold">
-                  {BRL.format(Number(product.sellPrice))}
-                </p>
-              </div>
-            )}
+      <div className="relative aspect-square bg-white">
+        <Image
+          className="size-full object-contain p-3"
+          src={
+            product.imageURL
+              ? (product.imageURL as string)
+              : (process.env.NEXT_PUBLIC_NO_IMAGE_PRODUCT as string)
+          }
+          alt=""
+          width={240}
+          height={240}
+        />
+        <span
+          aria-hidden="true"
+          className="absolute bottom-2 right-2 grid size-10 place-items-center rounded-full border border-black/10 bg-white text-[#3A2417] shadow-md"
+        >
+          <PlusIcon className="size-5" strokeWidth={2.5} />
+          {inCart > 0 ? (
+            <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-highlight px-1 text-[11px] font-bold leading-none text-highlight-foreground">
+              {inCart > 99 ? "99+" : inCart}
+            </span>
+          ) : (
+            <></>
+          )}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-1 p-3">
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-5">{product.name}</p>
+        {discount > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded bg-success px-1 text-[11px] font-bold leading-5 text-white dark:text-[#1A110B]">
+              {Math.round(discount * 100)}% OFF
+            </span>
+            <span className="text-xs text-muted-foreground line-through">
+              {BRL.format(price)}
+            </span>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        ) : (
+          <></>
+        )}
+        <Price value={finalPrice} className="mt-auto text-2xl" />
+      </div>
+    </div>
   );
 };
 

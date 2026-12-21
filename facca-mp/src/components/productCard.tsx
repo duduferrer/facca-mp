@@ -42,9 +42,9 @@ const ProductCard = ({ product }: ProductCardProps) => {
         }
       }}
     >
-      <div className="relative aspect-square bg-white">
+      <div className="relative aspect-square overflow-hidden bg-white">
         <Image
-          className="size-full object-contain p-3"
+          className="absolute inset-0 size-full object-contain p-3"
           src={
             product.imageURL
               ? (product.imageURL as string)

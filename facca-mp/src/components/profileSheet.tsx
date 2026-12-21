@@ -51,7 +51,10 @@ const ProfileSheet = ({ showName = false }: { showName?: boolean }) => {
           className="flex shrink-0 items-center gap-2 rounded-full"
           aria-label={status == "authenticated" ? `Perfil de ${name ?? ""}` : "Entrar"}
         >
-          <UserAvatar name={status == "authenticated" ? name : null} />
+          <UserAvatar
+            name={status == "authenticated" ? name : null}
+            image={status == "authenticated" ? data?.user?.image : null}
+          />
           {showName ? (
             <span className="max-w-32 truncate text-sm font-semibold">
               {status == "authenticated" ? firstName : "Entrar"}
@@ -70,7 +73,7 @@ const ProfileSheet = ({ showName = false }: { showName?: boolean }) => {
           <>
             <div className="flex items-center gap-4 pb-4">
               <span className="relative">
-                <UserAvatar name={name} className="size-16 text-2xl" />
+                <UserAvatar name={name} image={data?.user?.image} className="size-16 text-2xl" />
                 {data?.user?.member ? (
                   <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-highlight px-1.5 text-[10px] font-bold leading-4 text-highlight-foreground">
                     membro

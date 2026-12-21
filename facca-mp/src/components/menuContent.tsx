@@ -114,7 +114,7 @@ const MenuContent = () => {
         </div>
       ) : (
         <div className="mb-2 flex items-center gap-3 rounded-xl bg-card p-3">
-          <UserAvatar name={data?.user?.name} className="size-12" />
+          <UserAvatar name={data?.user?.name} image={data?.user?.image} className="size-12" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">
               Olá, {data?.user?.name?.toString().split(" ")[0]}!

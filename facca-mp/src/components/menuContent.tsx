@@ -233,7 +233,7 @@ const MenuContent = () => {
       <div className={cn(sheetRowClass, "mt-1")}>
         <ThemeSwitch withLabel />
       </div>
-      <div className="mt-2 border-t pt-3">
+      <div className={status == "unauthenticated" ? "" : "mt-2 border-t pt-3"}>
         <InstallAppButton asRow />
         {status == "unauthenticated" ? (
           <></>

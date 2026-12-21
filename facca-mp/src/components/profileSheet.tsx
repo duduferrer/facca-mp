@@ -165,8 +165,10 @@ const ProfileSheet = ({ showName = false }: { showName?: boolean }) => {
             <Button className="mb-3 h-12 w-full text-base" onClick={() => signIn()}>
               <LogInIcon className="mr-2" /> Entrar
             </Button>
-            <div className={cn(sheetRowClass, "border-t")}>
-              <ThemeSwitch withLabel />
+            <div className="border-t pt-2">
+              <div className={sheetRowClass}>
+                <ThemeSwitch withLabel />
+              </div>
             </div>
           </>
         )}

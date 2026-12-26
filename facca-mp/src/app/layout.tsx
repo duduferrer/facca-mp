@@ -7,6 +7,8 @@ import { ThemeProvider } from "./providers/themeProvider";
 import CartProvider from "./providers/cartProvider";
 import { Toaster } from "@/components/ui/toaster";
 import ServiceWorkerRegister from "@/components/serviceWorkerRegister";
+import BottomNav from "@/components/bottomNav";
+import SearchProvider from "./providers/searchProvider";
 
 // Fontes da marca: Fredoka nos títulos e no logo, Nunito no resto.
 // Ficam no projeto (licença OFL em src/app/fonts) para o build não depender
@@ -85,14 +87,17 @@ export default function RootLayout({
         <ThemeProvider attribute="class" enableSystem>
           <AuthProvider>
             <CartProvider>
-              <Toaster />
-              <ServiceWorkerRegister />
-              <Header />
-              {/* o header é fixo e tem 80px (h-20): o conteúdo começa logo abaixo dele */}
-              <main className="pt-20">{children}</main>
-              <footer className="px-4 py-6 text-center text-xs text-muted-foreground">
-                FACCA - Fundo de Apoio ao Controlador Carente e Cansado ™
-              </footer>
+              <SearchProvider>
+                <Toaster />
+                <ServiceWorkerRegister />
+                <Header />
+                <main>{children}</main>
+                {/* no celular, o espaço de baixo fica livre para o menu fixo */}
+                <footer className="px-4 pb-24 pt-6 text-center text-xs text-muted-foreground md:pb-6">
+                  FACCA - Fundo de Apoio ao Controlador Carente e Cansado ™
+                </footer>
+                <BottomNav />
+              </SearchProvider>
             </CartProvider>
           </AuthProvider>
         </ThemeProvider>

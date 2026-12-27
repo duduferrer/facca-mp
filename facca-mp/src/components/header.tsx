@@ -6,7 +6,8 @@ import { useSession } from "next-auth/react";
 import { Sheet, SheetTrigger } from "./ui/sheet";
 import MenuContent from "./menuContent";
 import Cart from "./cart";
-import { FaccaLogo, FaccaSymbol } from "./faccaLogo";
+import { FaccaLogo } from "./faccaLogo";
+import NoticesButton from "./noticesButton";
 import SearchBar from "./searchBar";
 import ProfileSheet from "./profileSheet";
 import CountBadge from "./cartBadge";
@@ -14,7 +15,8 @@ import { isStorePath, useBetaAccess, useCartCount } from "@/hooks/use-app-shell"
 import { cn } from "@/lib/utils";
 
 // Cabeçalho no jeito do app do Mercado Livre: avatar (abre o perfil), busca
-// grande e arredondada e, no celular, o resto da navegação fica no menu de baixo.
+// grande e arredondada, a xícara que funciona de sino (avisos) e, no celular,
+// o resto da navegação fica no menu de baixo.
 // No computador: logo, busca, links, perfil, carrinho e "Mais".
 const Header = () => {
   const pathname = usePathname();
@@ -56,11 +58,12 @@ const Header = () => {
           <FaccaLogo />
         </Link>
         <SearchBar className="flex-1 md:max-w-2xl" />
-        <Link href="/mp" aria-label="FACCA, página inicial" className="shrink-0 md:hidden">
-          <FaccaSymbol className="h-9 w-auto" />
-        </Link>
+        <div className="md:hidden">
+          <NoticesButton />
+        </div>
         <div className="hidden items-center gap-5 md:ml-auto md:flex">
           <ProfileSheet showName />
+          <NoticesButton desktop />
           <Sheet>
             <SheetTrigger asChild>
               <button type="button" className="relative p-1" aria-label={`Carrinho, ${cartCount} itens`}>

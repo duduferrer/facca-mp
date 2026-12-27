@@ -1,5 +1,6 @@
 "use client";
 import {
+  BellIcon,
   CircleDollarSignIcon,
   CircleUserRound,
   HandCoinsIcon,
@@ -221,6 +222,13 @@ const MenuContent = () => {
           <Row href="/mp/profile" icon={<CircleUserRound className={iconClass} />}>
             Perfil
           </Row>
+          {beta ? (
+            <Row href="/mp/avisos" icon={<BellIcon className={iconClass} />}>
+              Avisos
+            </Row>
+          ) : (
+            <></>
+          )}
           {canManage(data?.user.role) ? (
             <Row href="/mp/manager" icon={<ShieldCheckIcon className={iconClass} />}>
               Gerência

@@ -5,6 +5,7 @@ export function FaccaSymbol({ className }: { className?: string }) {
   return (
     <svg viewBox="5 9 55 50" className={className} aria-hidden="true">
       <path
+        className="facca-steam"
         d="M21 20q-3.5-4 0-8M29 20q-3.5-4 0-8M37 20q-3.5-4 0-8"
         fill="none"
         stroke="hsl(var(--highlight))"

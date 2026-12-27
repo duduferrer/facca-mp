@@ -1,4 +1,5 @@
 "use server";
+import { recordNotices, type NewNotice } from "@/lib/notices";
 import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { getBetaUser, isBetaOpen } from "@/lib/beta";
 import { db } from "@/lib/prisma";
@@ -238,6 +239,7 @@ export const notifyBalances = async (
 
   const emails: EmailMessage[] = [];
   const pushes: { target: PushTarget; payload: PushPayload }[] = [];
+  const notices: NewNotice[] = [];
   for (const person of people) {
     const user = byId.get(person.userId);
     if (!user) continue;
@@ -251,6 +253,17 @@ export const notifyBalances = async (
       : null;
     const balance = BRL.format(person.balance);
     const firstName = (user.name ?? "").split(" ")[0] || "tudo bem";
+    // Xícara do cabeçalho: guarda o aviso mesmo para quem desligou push e
+    // email. O teste de cobrança não entra.
+    if (!isTest) {
+      notices.push({
+        userId: user.id,
+        kind: kind == "FACCA" ? "saldo-facca" : "saldo-mp",
+        title: `${area} atualizada`,
+        body: owes ? `Seu saldo é ${balance}. Toque para pagar.` : `Seu saldo é ${balance}.`,
+        path: owes ? `/pix/${kind == "FACCA" ? "facca" : "mp"}` : kind == "FACCA" ? "/facca" : "/mp",
+      });
+    }
     const wantsEmail = kind == "FACCA" ? user.emailFacca : user.emailMp;
     const wantsPush = user.notifyPush && (kind == "FACCA" ? user.pushFacca : user.pushMp);
     if (wantsEmail && user.email) {
@@ -293,7 +306,11 @@ export const notifyBalances = async (
     }
   }
 
-  const [emailResult, pushResult] = await Promise.all([sendEmails(emails), sendPushes(pushes)]);
+  const [emailResult, pushResult] = await Promise.all([
+    sendEmails(emails),
+    sendPushes(pushes),
+    recordNotices(notices),
+  ]);
   if (pushResult.gone.length) {
     await db.pushSubscription.deleteMany({
       where: { endpoint: { in: pushResult.gone } },
@@ -416,6 +433,15 @@ export const sendCustomPush = async (input: {
   if (!pushConfigured()) return { ok: false, error: "Push não configurado (chaves VAPID)." };
 
   const allowed = new Set((await getPushCandidates())?.map((c) => c.id));
+  // Xícara do cabeçalho: guarda a mensagem para quem não desligou as
+  // mensagens da gerência, mesmo sem push no aparelho.
+  const wantMessages = await db.user.findMany({
+    where: { id: { in: ids.filter((id) => allowed.has(id)) }, pushMessages: true },
+    select: { id: true },
+  });
+  await recordNotices(
+    wantMessages.map((u) => ({ userId: u.id, kind: "mensagem" as const, title, body, path: "/mp" })),
+  );
   const users = await db.user.findMany({
     where: {
       id: { in: ids.filter((id) => allowed.has(id)) },

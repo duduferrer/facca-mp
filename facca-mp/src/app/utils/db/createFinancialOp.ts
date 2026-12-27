@@ -4,6 +4,7 @@ import { getManager } from "@/lib/auth";
 import { FaccaOpType, UserOpType } from "@prisma/client";
 import { applyPayIntent } from "./payIntentsApply";
 import { audit, userTarget } from "@/lib/audit";
+import { todayDateInBrazil } from "@/lib/faccaFees";
 
 interface OperationProps {
   value: number;
@@ -78,6 +79,7 @@ const createFinancialOp = async (props: Props) => {
     try {
       await db.fACCAOperation.create({
         data: {
+          date: todayDateInBrazil(),
           type: props.type,
           isMP: Boolean(props.isMP),
           value: props.value,

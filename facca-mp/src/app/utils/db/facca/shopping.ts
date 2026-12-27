@@ -2,7 +2,7 @@
 import { audit, memberTarget, userTarget } from "@/lib/audit";
 import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
-import { roundMoney } from "@/lib/faccaFees";
+import { roundMoney, todayDateInBrazil } from "@/lib/faccaFees";
 import { bestProductMatch, ShoppingItem, slugify } from "@/lib/shoppingList";
 import { isImageLink } from "@/lib/imageSearch";
 import { cleanText } from "./shared";
@@ -109,6 +109,7 @@ export const applyShoppingList = async (
   }
 
   try {
+    const day = todayDateInBrazil();
     const result = await db.$transaction(async (tx) => {
       let products = 0;
       let created = 0;
@@ -118,6 +119,8 @@ export const applyShoppingList = async (
         await tx.fACCAOperation.create({
           data: {
             type: "OUTCOME",
+            date: day,
+            isPurchase: true,
             value: total,
             isMP: !!line.isMP,
             observation: `Compra: ${name} (${Number(line.quantity) || 1}x)`,
@@ -201,12 +204,12 @@ export const getFaccaExpenses = async (): Promise<FaccaExpense[] | undefined> =>
   const manager = await getManager();
   if (!manager) return undefined;
   const ops = await db.fACCAOperation.findMany({
-    orderBy: { timeStamp: "desc" },
+    orderBy: [{ date: "desc" }, { timeStamp: "desc" }],
     take: 50,
   });
   return ops.map((op) => ({
     id: op.id,
-    date: op.timeStamp.toISOString().slice(0, 10),
+    date: op.date.toISOString().slice(0, 10),
     value: Number(op.value),
     isMP: op.isMP,
     type: op.type,

@@ -160,6 +160,12 @@ export const todayInBrazil = (now = new Date()) => {
   return { year, month, day };
 };
 
+/** Hoje (horário de Brasília) como Date à meia-noite UTC, para campos @db.Date. */
+export const todayDateInBrazil = (now = new Date()) => {
+  const t = todayInBrazil(now);
+  return new Date(Date.UTC(t.year, t.month - 1, t.day));
+};
+
 /**
  * Saldo do membro até hoje: saldo inicial + pagamentos − mensalidades.
  * As mensalidades contam a partir do ano do saldo inicial (ou do ano em

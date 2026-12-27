@@ -11,6 +11,7 @@ import {
   UsersIcon,
   UserCheckIcon,
   TableIcon,
+  WalletIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import NotifyAllButton from "@/components/notifyAllButton";
@@ -22,6 +23,12 @@ const links = [
     label: "Resumo do ano",
     description: "Mensalidade, pagamento e afastamento de cada mês, saldo e extras por pessoa",
     icon: TableIcon,
+  },
+  {
+    href: "/facca/manager/caixa",
+    label: "Caixa da FACCA",
+    description: "Gastos, entradas extras e check de reembolso de quem pagou",
+    icon: WalletIcon,
   },
   {
     href: "/facca/manager/links",

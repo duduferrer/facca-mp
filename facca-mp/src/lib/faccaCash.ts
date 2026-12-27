@@ -28,7 +28,8 @@ export interface CashLine {
   paidBy: { id: string; name: string } | null;
   /** Reembolsado quando todos os itens da linha estão marcados. */
   reimbursed: { at: string; by: string | null } | null;
-  items: { id: string; name: string; value: number; isMP: boolean }[];
+  /** discount: o desconto da compra (valor negativo), não é um item. */
+  items: { id: string; name: string; value: number; isMP: boolean; discount: boolean }[];
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -38,6 +39,16 @@ export const purchaseItemName = (observation: string | null) =>
   (observation ?? "").replace(/^Compra:\s*/, "") || "Item";
 
 export const purchaseKey = (date: string) => `compra:${date}`;
+
+/**
+ * Desconto da lista de compras: entra nas compras do dia como um gasto
+ * negativo, para o total do dia e os gastos do ano já saírem com desconto
+ * sem mudar o valor dos itens.
+ */
+export const PURCHASE_DISCOUNT = "Desconto da compra";
+
+export const isPurchaseDiscount = (observation: string | null) =>
+  (observation ?? "").startsWith(PURCHASE_DISCOUNT);
 
 /** Linhas do caixa, da mais nova para a mais antiga. */
 export const buildCashLines = (ops: CashOp[]): CashLine[] => {
@@ -71,21 +82,24 @@ export const buildCashLines = (ops: CashOp[]): CashLine[] => {
     // Quem pagou: só quando todos os itens dizem a mesma pessoa
     const payer = items[0].paidBy;
     const samePayer = payer && items.every((i) => i.paidBy?.id == payer.id) ? payer : null;
+    const count = items.filter((i) => !isPurchaseDiscount(i.observation)).length;
+    const discounted = count < items.length;
     lines.push({
       key: purchaseKey(date),
       kind: "purchase",
       date,
       type: "OUTCOME",
       value: round(items.reduce((sum, i) => sum + i.value, 0)),
-      description: `Compras do mercado (${items.length} ${items.length == 1 ? "item" : "itens"})`,
+      description: `Compras do mercado (${count} ${count == 1 ? "item" : "itens"}${discounted ? ", com desconto" : ""})`,
       isMP: false,
       paidBy: samePayer,
       reimbursed: last ? { at: last.reimbursedAt!, by: last.reimbursedBy } : null,
       items: items.map((i) => ({
         id: i.id,
-        name: purchaseItemName(i.observation),
+        name: isPurchaseDiscount(i.observation) ? PURCHASE_DISCOUNT : purchaseItemName(i.observation),
         value: round(i.value),
         isMP: i.isMP,
+        discount: isPurchaseDiscount(i.observation),
       })),
     });
   }

@@ -12,7 +12,12 @@ import {
   previewShoppingList,
   ShoppingProduct,
 } from "@/app/utils/db/facca/shopping";
-import { parseShoppingList, ShoppingItem, unitsFromName } from "@/lib/shoppingList";
+import {
+  parseDiscount,
+  parseShoppingList,
+  ShoppingItem,
+  unitsFromName,
+} from "@/lib/shoppingList";
 import PhotoPicker from "@/components/photoPicker";
 
 const selectClass =
@@ -38,6 +43,7 @@ interface Row extends ShoppingItem {
 
 const ShoppingImporter = () => {
   const [text, setText] = useState("");
+  const [discountText, setDiscountText] = useState("");
   const [rows, setRows] = useState<Row[]>();
   const [products, setProducts] = useState<ShoppingProduct[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
@@ -99,9 +105,13 @@ const ShoppingImporter = () => {
 
   const total = rows?.reduce((sum, r) => sum + r.total, 0) ?? 0;
   const totalMP = rows?.filter((r) => r.isMP).reduce((sum, r) => sum + r.total, 0) ?? 0;
+  // Desconto da compra: muda só o total, não o valor dos itens
+  const discount = parseDiscount(discountText, total);
+  const discountValue = discount.ok ? discount.value : 0;
 
   const handleApply = async () => {
     if (!rows || isLoading) return;
+    if (!discount.ok) return showError(discount.error);
     setLoading(true);
     const result = await applyShoppingList(
       rows.map((r) => ({
@@ -126,15 +136,19 @@ const ShoppingImporter = () => {
             ? priceFor(r).value
             : undefined,
       })),
+      discountValue,
     );
     setLoading(false);
     if (!result.ok) return showError(result.error);
     toast({
       title: `${result.expenses} gasto(s) lançado(s)`,
-      description: `${result.products} produto(s) com estoque atualizado, ${result.created} produto(s) novo(s).`,
+      description:
+        `${result.products} produto(s) com estoque atualizado, ${result.created} produto(s) novo(s).` +
+        (result.discount ? ` Desconto de ${BRL.format(result.discount)} lançado.` : ""),
     });
     setRows(undefined);
     setText("");
+    setDiscountText("");
     loadExpenses();
   };
 
@@ -163,6 +177,7 @@ const ShoppingImporter = () => {
           <h2 className="font-semibold">
             {rows.length} itens · {BRL.format(total)} (MP {BRL.format(totalMP)}, FACCA{" "}
             {BRL.format(total - totalMP)})
+            {discountValue ? ` · com desconto ${BRL.format(total - discountValue)}` : ""}
           </h2>
           <div className="space-y-2">
             {rows.map((row, i) => {
@@ -334,7 +349,32 @@ const ShoppingImporter = () => {
               );
             })}
           </div>
-          <Button onClick={handleApply} disabled={isLoading} className="w-full">
+          <div className="space-y-1 rounded-md border p-2 text-sm">
+            <label className="flex flex-wrap items-center gap-2">
+              Desconto da compra (R$)
+              <Input
+                className="h-9 w-28"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={discountText}
+                onChange={(e) => setDiscountText(e.target.value)}
+              />
+            </label>
+            {discount.ok ? (
+              <p className="text-xs text-muted-foreground">
+                {discountValue
+                  ? `Total da compra: ${BRL.format(total)} − ${BRL.format(discountValue)} = ${BRL.format(total - discountValue)}. O valor dos itens não muda.`
+                  : "Opcional. Diminui só o total da compra, o valor dos itens não muda."}
+              </p>
+            ) : (
+              <p className="text-xs text-red-600">{discount.error}</p>
+            )}
+          </div>
+          <Button
+            onClick={handleApply}
+            disabled={isLoading || !discount.ok}
+            className="w-full"
+          >
             Lançar {rows.length} gasto(s)
           </Button>
         </Card>
@@ -354,9 +394,14 @@ const ShoppingImporter = () => {
                   {e.date.split("-").reverse().join("/")} · {e.isMP ? "MP" : "FACCA"} ·{" "}
                   {e.observation ?? (e.type == "INCOME" ? "Entrada" : "Gasto")}
                 </span>
-                <span className={e.type == "OUTCOME" ? "text-red-600" : ""}>
-                  {e.type == "OUTCOME" ? "-" : ""}
-                  {BRL.format(e.value)}
+                <span
+                  className={
+                    e.type == "OUTCOME" && e.value > 0 ? "text-red-600" : "text-green-600"
+                  }
+                >
+                  {e.type == "OUTCOME" && e.value > 0 ? "-" : ""}
+                  {e.type == "OUTCOME" && e.value < 0 ? "+" : ""}
+                  {BRL.format(Math.abs(e.value))}
                 </span>
               </li>
             ))}

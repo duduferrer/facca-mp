@@ -57,7 +57,7 @@ describe("FACCA: lista de compras", () => {
         stockQuantity: 60,
       },
     ]);
-    expect(result).toEqual({ ok: true, expenses: 3, products: 1, created: 1 });
+    expect(result).toEqual({ ok: true, expenses: 3, products: 1, created: 1, discount: 0 });
 
     const ops = await db.fACCAOperation.findMany({ orderBy: { value: "asc" } });
     expect(ops.map((o) => [Number(o.value), o.isMP, o.type])).toEqual([

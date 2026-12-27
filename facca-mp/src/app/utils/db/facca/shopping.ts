@@ -4,6 +4,7 @@ import { db } from "@/lib/prisma";
 import { getManager } from "@/lib/auth";
 import { roundMoney, todayDateInBrazil } from "@/lib/faccaFees";
 import { bestProductMatch, ShoppingItem, slugify } from "@/lib/shoppingList";
+import { PURCHASE_DISCOUNT } from "@/lib/faccaCash";
 import { isImageLink } from "@/lib/imageSearch";
 import { cleanText } from "./shared";
 
@@ -65,12 +66,15 @@ export interface ShoppingLine {
 /**
  * Lança cada item como gasto (FACCA ou MP). Nos itens do MP, soma as
  * unidades ao estoque do produto e, se pedido, atualiza o custo; produtos
- * novos são cadastrados com custo = total / unidades. Só gerentes.
+ * novos são cadastrados com custo = total / unidades. O desconto da compra
+ * não muda os itens: entra como um gasto negativo nas compras do dia. Só
+ * gerentes.
  */
 export const applyShoppingList = async (
   lines: ShoppingLine[],
+  discount = 0,
 ): Promise<
-  | { ok: true; expenses: number; products: number; created: number }
+  | { ok: true; expenses: number; products: number; created: number; discount: number }
   | { ok: false; error: string }
 > => {
   const manager = await getManager();
@@ -106,6 +110,15 @@ export const applyShoppingList = async (
         return { ok: false, error: `Preço de venda inválido em "${line.name}".` };
       }
     }
+  }
+
+  const listTotal = roundMoney(lines.reduce((sum, l) => sum + Number(l.total), 0));
+  const discountValue = roundMoney(Number(discount) || 0);
+  if (!Number.isFinite(discountValue) || discountValue < 0) {
+    return { ok: false, error: "Desconto inválido." };
+  }
+  if (discountValue > listTotal) {
+    return { ok: false, error: "O desconto não pode passar do total da compra." };
   }
 
   try {
@@ -164,7 +177,26 @@ export const applyShoppingList = async (
           products++;
         }
       }
-      return { ok: true as const, expenses: lines.length, products, created };
+      if (discountValue > 0) {
+        await tx.fACCAOperation.create({
+          data: {
+            type: "OUTCOME",
+            date: day,
+            isPurchase: true,
+            value: -discountValue,
+            isMP: false,
+            observation: PURCHASE_DISCOUNT,
+            transactionBy: manager.id,
+          },
+        });
+      }
+      return {
+        ok: true as const,
+        expenses: lines.length,
+        products,
+        created,
+        discount: discountValue,
+      };
     });
     await audit({
       action: "compras.lancar-lista",
@@ -178,6 +210,7 @@ export const applyShoppingList = async (
           novoCusto: l.isMP && l.updateCost ? true : undefined,
           novoPreco: l.newSellPrice ? Number(l.newSellPrice) : undefined,
         })),
+        desconto: discountValue || undefined,
         produtosAtualizados: result.products,
         produtosNovos: result.created,
       },

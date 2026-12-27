@@ -130,3 +130,24 @@ export const unitsFromName = (name: string): number | null => {
   }
   return null;
 };
+
+/**
+ * Lê o desconto da compra digitado ("5", "5,50", "R$ 5,50"). Vazio é zero.
+ * Não pode ser negativo nem passar do total da compra.
+ */
+export const parseDiscount = (
+  text: string,
+  total: number,
+): { ok: true; value: number } | { ok: false; error: string } => {
+  const clean = String(text ?? "").replace(/R\$/i, "").replace(/\s+/g, "").trim();
+  if (!clean) return { ok: true, value: 0 };
+  const normalized = clean.includes(",") ? clean.replace(/\./g, "").replace(",", ".") : clean;
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+    return { ok: false, error: "Desconto inválido. Use só números, como 5,50." };
+  }
+  const value = Math.round(Number(normalized) * 100) / 100;
+  if (value > Math.round(total * 100) / 100) {
+    return { ok: false, error: "O desconto não pode passar do total da compra." };
+  }
+  return { ok: true, value };
+};

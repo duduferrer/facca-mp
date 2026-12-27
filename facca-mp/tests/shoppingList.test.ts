@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bestProductMatch,
   nameSimilarity,
+  parseDiscount,
   parseShoppingList,
   slugify,
   unitsFromName,
@@ -92,5 +93,22 @@ describe("unidades pelo título do anúncio", () => {
     expect(unitsFromName("Bombom Ouro Branco 1 Kg")).toBeNull();
     expect(unitsFromName("Energético Monster 473ml")).toBeNull();
     expect(unitsFromName("Kit 1 Unidade Papel")).toBeNull();
+  });
+});
+
+describe("desconto da compra", () => {
+  it("lê o valor digitado", () => {
+    expect(parseDiscount("", 50)).toEqual({ ok: true, value: 0 });
+    expect(parseDiscount("5", 50)).toEqual({ ok: true, value: 5 });
+    expect(parseDiscount("5,50", 50)).toEqual({ ok: true, value: 5.5 });
+    expect(parseDiscount("R$ 1.234,56", 2000)).toEqual({ ok: true, value: 1234.56 });
+    expect(parseDiscount("2.5", 50)).toEqual({ ok: true, value: 2.5 });
+  });
+
+  it("recusa texto, negativo e valor acima do total", () => {
+    expect(parseDiscount("abc", 50).ok).toBe(false);
+    expect(parseDiscount("-5", 50).ok).toBe(false);
+    expect(parseDiscount("50,01", 50).ok).toBe(false);
+    expect(parseDiscount("50", 50)).toEqual({ ok: true, value: 50 });
   });
 });

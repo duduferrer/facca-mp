@@ -355,9 +355,11 @@ const CashManager = () => {
                     {line.items.map((item) => (
                       <li key={item.id} className="flex justify-between gap-2">
                         <span>
-                          {item.name} · {item.isMP ? "MP" : "FACCA"}
+                          {item.discount ? item.name : `${item.name} · ${item.isMP ? "MP" : "FACCA"}`}
                         </span>
-                        <span>{BRL.format(item.value)}</span>
+                        <span className={item.discount ? "text-success" : ""}>
+                          {item.discount ? `-${BRL.format(Math.abs(item.value))}` : BRL.format(item.value)}
+                        </span>
                       </li>
                     ))}
                   </ul>

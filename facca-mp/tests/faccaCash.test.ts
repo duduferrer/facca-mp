@@ -177,6 +177,50 @@ describe("Caixa da FACCA: no banco", () => {
     expect(await db.fACCAOperation.count({ where: { reimbursedAt: null } })).toBe(2);
   });
 
+  it("o desconto da lista diminui só o total do dia, sem mudar os itens", async () => {
+    const manager = await createUser({ role: "MASTER" });
+    loginAs(manager.id);
+    const result = await applyShoppingList(
+      [
+        { name: "Papel Toalha", quantity: 1, total: 26.39, isMP: false },
+        { name: "Detergente", quantity: 2, total: 7.98, isMP: false },
+      ],
+      4.37,
+    );
+    expect(result).toMatchObject({ ok: true, expenses: 2, discount: 4.37 });
+    const today = todayInBrazil();
+    const book = await getFaccaCashBook(today.year);
+    expect(book!.lines).toHaveLength(1);
+    const day = book!.lines[0];
+    expect(day).toMatchObject({
+      kind: "purchase",
+      value: 30,
+      description: "Compras do mercado (2 itens, com desconto)",
+    });
+    expect(day.items.map((i) => [i.name, i.value, i.discount])).toEqual(
+      expect.arrayContaining([
+        ["Papel Toalha (1x)", 26.39, false],
+        ["Detergente (2x)", 7.98, false],
+        ["Desconto da compra", -4.37, true],
+      ]),
+    );
+    expect(book!.totals.expenses).toBe(30);
+    // O check do dia marca o desconto junto
+    expect(await setFaccaCashReimbursed(day.key, true)).toEqual({ ok: true });
+    expect(await db.fACCAOperation.count({ where: { reimbursedAt: null } })).toBe(0);
+  });
+
+  it("não aceita desconto negativo nem maior que o total da compra", async () => {
+    const manager = await createUser({ role: "MASTER" });
+    loginAs(manager.id);
+    const items = [{ name: "Sal", quantity: 1, total: 5, isMP: false }];
+    expect(await applyShoppingList(items, 5.01)).toMatchObject({ ok: false });
+    expect(await applyShoppingList(items, -1)).toMatchObject({ ok: false });
+    expect(await db.fACCAOperation.count()).toBe(0);
+    expect(await applyShoppingList(items, 0)).toMatchObject({ ok: true, discount: 0 });
+    expect(await db.fACCAOperation.count()).toBe(1);
+  });
+
   it("os totais contam as mensalidades pagas no ano", async () => {
     const manager = await createUser({ role: "MASTER" });
     loginAs(manager.id);

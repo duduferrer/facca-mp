@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon, ShieldCheckIcon } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getFaccaOverview } from "@/app/utils/db/facca/overview";
+import { getFaccaCashTotals } from "@/app/utils/db/facca/cash";
 import { BRL } from "@/app/utils/convertAsCurrency";
 import { MONTHS } from "@/lib/faccaFees";
 import LoginButton from "./ui/loginButton";
@@ -26,7 +27,10 @@ const FaccaPage = async ({
   searchParams: Promise<{ ano?: string }>;
 }) => {
   const { ano } = await searchParams;
-  const overview = await getFaccaOverview(ano ? Number(ano) : undefined);
+  const [overview, cash] = await Promise.all([
+    getFaccaOverview(ano ? Number(ano) : undefined),
+    getFaccaCashTotals(ano ? Number(ano) : undefined),
+  ]);
 
   if (!overview) {
     return (
@@ -180,6 +184,37 @@ const FaccaPage = async ({
           </p>
         )}
       </Card>
+
+      {cash ? (
+        <Card className="p-4">
+          <h2 className="mb-2 font-semibold">Caixa da FACCA em {year}</h2>
+          <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <p className="text-xs text-secondary-foreground">Mensalidades pagas</p>
+              <p className="font-semibold">{BRL.format(cash.fees)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-secondary-foreground">Entradas extras</p>
+              <p className="font-semibold text-success">{BRL.format(cash.income)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-secondary-foreground">Gastos</p>
+              <p className="font-semibold text-destructive">{BRL.format(cash.expenses)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-secondary-foreground">Saldo do ano</p>
+              <p className={`font-semibold ${balanceClass(cash.balance)}`}>
+                {BRL.format(cash.balance)}
+              </p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-secondary-foreground">
+            Saldo = mensalidades pagas + entradas extras − gastos (compras e outros, FACCA e MP).
+          </p>
+        </Card>
+      ) : (
+        <></>
+      )}
     </div>
   );
 };

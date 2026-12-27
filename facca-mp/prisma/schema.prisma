@@ -36,14 +36,27 @@ model Category {
   product Product[]
 }
 
+// Caixa da FACCA: gastos e entradas (lista de compras, lançamentos à mão).
 model FACCAOperation {
-  id            String      @id @unique @default(uuid())
-  timeStamp     DateTime    @updatedAt
-  type          FaccaOpType
-  value         Decimal     @db.Decimal(6, 2)
-  observation   String?
-  isMP          Boolean
-  transactionBy String
+  id             String       @id @unique @default(uuid())
+  timeStamp      DateTime     @updatedAt
+  // Dia do gasto ou da entrada (horário de Brasília)
+  date           DateTime     @db.Date
+  type           FaccaOpType
+  value          Decimal      @db.Decimal(8, 2)
+  observation    String?
+  isMP           Boolean
+  // Item da lista de compras (no caixa, os do mesmo dia viram uma linha)
+  isPurchase     Boolean      @default(false)
+  transactionBy  String
+  // Quem pagou do próprio bolso (opcional)
+  paidByMemberId String?
+  paidBy         FaccaMember? @relation(fields: [paidByMemberId], references: [id], onDelete: SetNull)
+  // Check de reembolso: só controle, não mexe em saldo
+  reimbursedAt   DateTime?
+  reimbursedById String?
+
+  @@index([date])
 }
 
 model Absence {
@@ -224,6 +237,7 @@ model FaccaMember {
   extras       FaccaExtra[]
   macDevices   MacDevice[]
   linkRequests FaccaLinkRequest[]
+  cashPaid     FACCAOperation[]
 }
 
 // Afastamento (férias, licença etc.). Desconta da mensalidade os dias

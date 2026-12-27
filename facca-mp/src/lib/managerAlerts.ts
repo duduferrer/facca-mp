@@ -4,6 +4,13 @@
 import { db } from "@/lib/prisma";
 import { MANAGER_ROLE, roleHierarchy } from "@/lib/roles";
 import { pushConfigured, sendPushes } from "@/lib/notify";
+import { recordNotices } from "@/lib/notices";
+import { Role } from "@prisma/client";
+
+const managerRoles = () =>
+  (Object.keys(roleHierarchy) as Role[]).filter(
+    (r) => roleHierarchy[r] >= roleHierarchy[MANAGER_ROLE],
+  );
 
 const siteUrl = () => (process.env.NEXTAUTH_URL ?? "https://facca.app.br").replace(/\/$/, "");
 
@@ -23,6 +30,20 @@ export const notifyManagers = async (alert: {
   path: string;
 }) => {
   try {
+    // Xícara do cabeçalho: todo gerente vê o pedido, mesmo com o push desligado
+    const allManagers = await db.user.findMany({
+      where: { role: { in: managerRoles() } },
+      select: { id: true },
+    });
+    await recordNotices(
+      allManagers.map((m) => ({
+        userId: m.id,
+        kind: "aprovacao" as const,
+        title: alert.title,
+        body: alert.body,
+        path: alert.path,
+      })),
+    );
     if (!pushConfigured()) return 0;
     const managers = await db.user.findMany({
       where: { notifyPush: true, [prefField[alert.kind]]: true },

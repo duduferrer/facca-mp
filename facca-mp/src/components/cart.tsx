@@ -120,7 +120,7 @@ const Cart = () => {
     setLoading(false);
   };
   return (
-    <SheetContent side={"right"} className="overflow-auto">
+    <SheetContent side={"right"} className="w-full overflow-auto sm:max-w-md">
       <div className="flex">
         <ShoppingCart className="mt-1" />
         <h1 className="ml-2 text-2xl font-bold">Carrinho</h1>

@@ -1,14 +1,11 @@
 import { db } from "@/lib/prisma";
-import CategoryCard from "./categoryCard";
+import CategoryTabs from "./categoryTabs";
 
+// Abas de categoria no alto da loja ("Tudo", "Bebidas"...), como no Mercado Livre.
 const Categories = async () => {
   const categories = await db.category.findMany({});
   return (
-    <div className="flex justify-around">
-      {categories.map((category) => (
-        <CategoryCard key={category.id} category={category}></CategoryCard>
-      ))}
-    </div>
+    <CategoryTabs categories={categories.map(({ name, slug }) => ({ name, slug }))} />
   );
 };
 

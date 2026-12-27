@@ -184,6 +184,7 @@ model User {
   pushSubscriptions  PushSubscription[]
   macDevices         MacDevice[]
   faccaLinkRequests  FaccaLinkRequest[]
+  notices            Notice[]
 
   @@map("users")
 }
@@ -467,4 +468,21 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([actorId])
+}
+
+// Avisos que aparecem na xícara do cabeçalho: o mesmo que o site manda por
+// push e email (saldo atualizado, mensagem do gerente, pedidos de aprovação).
+// Ficam salvos mesmo para quem desligou o push.
+model Notice {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // "saldo-facca", "saldo-mp", "mensagem", "aprovacao"
+  title     String
+  body      String
+  path      String // página aberta ao tocar, ex.: "/pix/facca"
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }

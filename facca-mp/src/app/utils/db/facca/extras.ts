@@ -6,6 +6,7 @@ import { formatDay, parseDay, roundMoney, todayInBrazil } from "@/lib/faccaFees"
 import { nameKey } from "@/lib/faccaSheet";
 import { toNumber } from "@/lib/faccaSheet";
 import { ActionResult, cleanText } from "./shared";
+import { notifyBalanceChange } from "@/lib/balanceNotice";
 
 const today = () => {
   const t = todayInBrazil();
@@ -47,6 +48,8 @@ export const createFaccaExtra = async (
     target: { type: "membro", id: member.id, name: member.name },
     details: { valor: amount, descricao: cleanText(description, 200) },
   });
+  // Push e aviso na xícara com o saldo novo da FACCA
+  await notifyBalanceChange("FACCA", [memberId]);
   return { ok: true };
 };
 
@@ -94,6 +97,7 @@ export const createFaccaExtrasFromText = async (
       details: { valor: r.value, descricao: r.description, emLote: true },
     });
   }
+  await notifyBalanceChange("FACCA", rows.map((r) => r.memberId));
   return { ok: true, created: rows.length };
 };
 

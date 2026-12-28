@@ -94,7 +94,7 @@ export default function RootLayout({
                 <main>{children}</main>
                 {/* no celular, o espaço de baixo fica livre para o menu fixo */}
                 <footer className="px-4 pb-24 pt-6 text-center text-xs text-muted-foreground md:pb-6">
-                  FACCA - Fundo de Apoio ao Controlador Carente e Cansado ™
+                  FACCA - Fundo de Apoio ao Controlador Carente ™
                 </footer>
                 <BottomNav />
               </SearchProvider>

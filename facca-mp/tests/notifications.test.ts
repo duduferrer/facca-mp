@@ -67,6 +67,7 @@ describe("preferências de aviso", () => {
         pushFacca: true,
         pushMp: true,
         pushMessages: true,
+        pushBalanceChange: true,
         pushApproveAbsence: false,
         pushApproveRefund: false,
         pushApproveMac: false,

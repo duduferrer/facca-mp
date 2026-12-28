@@ -183,6 +183,8 @@ model User {
   pushMp             Boolean              @default(true)
   // Push com mensagem escrita pelo gerente (ligado por padrão)
   pushMessages       Boolean              @default(true)
+  // Push quando o gerente muda o saldo (Saldo do MP, extra ou pagamento da FACCA)
+  pushBalanceChange  Boolean              @default(true)
   // "Pagar para alguém": última pessoa escolhida (MP: id do usuário; FACCA: id do membro)
   payLastMp          String?
   payLastFacca       String?

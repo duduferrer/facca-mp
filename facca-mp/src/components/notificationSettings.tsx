@@ -144,6 +144,11 @@ const NotificationSettings = () => {
             </tr>
           ))}
           <tr>
+            <td className="py-1">Saldo alterado pela gerência</td>
+            <td />
+            <td className="text-center">{pushCell("pushBalanceChange")}</td>
+          </tr>
+          <tr>
             <td className="py-1">Mensagens da gerência</td>
             <td />
             <td className="text-center">{pushCell("pushMessages")}</td>

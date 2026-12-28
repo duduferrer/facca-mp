@@ -5,6 +5,7 @@ import { FaccaOpType, UserOpType } from "@prisma/client";
 import { applyPayIntent } from "./payIntentsApply";
 import { audit, userTarget } from "@/lib/audit";
 import { todayDateInBrazil } from "@/lib/faccaFees";
+import { notifyBalanceChange } from "@/lib/balanceNotice";
 
 interface OperationProps {
   value: number;
@@ -66,6 +67,8 @@ const createFinancialOp = async (props: Props) => {
         target: await userTarget(props.userId),
         details: { valor: props.value, observacao: props.observation, pagarParaAlguem: done },
       });
+      // Push e aviso na xícara com o saldo novo do MP
+      await notifyBalanceChange("MP", [props.userId]);
       return true;
     } catch (e) {
       console.log(e + " Nao foi possivel criar transacao");

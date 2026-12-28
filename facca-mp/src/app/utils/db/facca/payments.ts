@@ -7,6 +7,7 @@ import { StatementEntry } from "@/lib/nubankStatement";
 import { ActionResult, cleanText } from "./shared";
 import { applyPayIntent } from "../payIntentsApply";
 import { audit, memberTarget } from "@/lib/audit";
+import { notifyBalanceChange } from "@/lib/balanceNotice";
 
 export interface StatementPreview extends StatementEntry {
   imported: string | null; // nome do membro, se já foi lançado
@@ -198,6 +199,8 @@ export const createFaccaPayment = async (
     target: { type: "membro", id: memberId, name: member.name },
     details: { valor: roundMoney(amount), data: date, pagarParaAlguem: done },
   });
+  // Push e aviso na xícara com o saldo novo da FACCA
+  await notifyBalanceChange("FACCA", [memberId]);
   return { ok: true };
 };
 

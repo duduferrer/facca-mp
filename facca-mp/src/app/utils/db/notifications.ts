@@ -46,7 +46,14 @@ export const savePushSubscription = async (sub: {
 };
 
 // Tipos de aviso que a pessoa liga ou desliga no perfil.
-const USER_KEYS = ["emailFacca", "emailMp", "pushFacca", "pushMp", "pushMessages"] as const;
+const USER_KEYS = [
+  "emailFacca",
+  "emailMp",
+  "pushFacca",
+  "pushMp",
+  "pushMessages",
+  "pushBalanceChange",
+] as const;
 const MANAGER_KEYS = [
   "pushApproveAbsence",
   "pushApproveRefund",
@@ -77,6 +84,7 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
       pushFacca: true,
       pushMp: true,
       pushMessages: true,
+      pushBalanceChange: true,
       pushApproveAbsence: true,
       pushApproveRefund: true,
       pushApproveMac: true,
@@ -97,6 +105,7 @@ export const getMyNotificationPrefs = async (): Promise<NotificationPrefs | null
       pushFacca: dbUser.pushFacca,
       pushMp: dbUser.pushMp,
       pushMessages: dbUser.pushMessages,
+      pushBalanceChange: dbUser.pushBalanceChange,
       pushApproveAbsence: dbUser.pushApproveAbsence,
       pushApproveRefund: dbUser.pushApproveRefund,
       pushApproveMac: dbUser.pushApproveMac,
